@@ -1,0 +1,20 @@
+{
+  "app.title": "Braceglass",
+  "toolbar.language": "Language",
+  "toolbar.about": "About",
+  "language.en": "English",
+  "language.ja": "日本語",
+  "workspace.empty": "No JSON document is open.",
+  "status.localOnly": "Local only: your data stays in this browser.",
+  "status.version": "Version {version}",
+  "about.title": "About Braceglass",
+  "about.description": "A browser-only tool for analyzing and visualizing the structure of JSON documents.",
+  "about.versionLabel": "Version",
+  "about.licenseLabel": "License",
+  "about.license": "MIT License",
+  "about.privacyLabel": "Privacy",
+  "about.privacy": "All processing happens in your browser. Braceglass sends no telemetry and uploads nothing.",
+  "about.notices": "Third-party notices",
+  "about.source": "Source code",
+  "about.close": "Close"
+}

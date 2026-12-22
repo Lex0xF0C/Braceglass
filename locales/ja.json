@@ -1,0 +1,20 @@
+{
+  "app.title": "Braceglass",
+  "toolbar.language": "言語",
+  "toolbar.about": "このアプリについて",
+  "language.en": "English",
+  "language.ja": "日本語",
+  "workspace.empty": "JSON 文書が開かれていません。",
+  "status.localOnly": "ローカル処理のみ: データはこのブラウザの外に出ません。",
+  "status.version": "バージョン {version}",
+  "about.title": "Braceglass について",
+  "about.description": "JSON 文書の構造を解析し、可視化するブラウザ完結のツールです。",
+  "about.versionLabel": "バージョン",
+  "about.licenseLabel": "ライセンス",
+  "about.license": "MIT ライセンス",
+  "about.privacyLabel": "プライバシー",
+  "about.privacy": "処理はすべてブラウザ内で行います。Braceglass は利用状況の送信もアップロードも行いません。",
+  "about.notices": "サードパーティのライセンス表記",
+  "about.source": "ソースコード",
+  "about.close": "閉じる"
+}
