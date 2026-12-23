@@ -5,6 +5,12 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0001] - 2026-12-23
+
+- **Sync:** PR #1
+- **Tool:** Claude Code
 - **Refs:** package.json, package-lock.json, vite.config.ts, vitest.config.ts, tsconfig.json, eslint.config.mjs, .prettierrc.json, .prettierignore, .gitignore, .github/workflows/ci.yml, .github/workflows/pages.yml, .github/dependabot.yml, packages/core/, packages/app/, locales/en.json, locales/ja.json, scripts/, AGENTS.md, CLAUDE.md, README.md, README.ja.md, THIRD_PARTY_NOTICES.md, docs/IMPLEMENTATION_PLAN.md, docs/adr/0001-technology-stack.md, docs/adr/0002-changelog-dev-versioning.md
 
 ### Added
