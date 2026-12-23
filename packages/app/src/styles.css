@@ -1,0 +1,151 @@
+/* Flat, dense utilitarian styling (AGENTS.md §4.5). Inline styles are blocked by the CSP. */
+:root {
+  color-scheme: light dark;
+  --bg-chrome: #e5e7eb;
+  --bg-surface: #ffffff;
+  --bg-control: #f9fafb;
+  --bg-control-hover: #e5e7eb;
+  --text-primary: #111827;
+  --text-secondary: #374151;
+  --border-color: #9ca3af;
+  --focus-ring: #005fcc;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans JP', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-chrome: #1f2937;
+    --bg-surface: #0f172a;
+    --bg-control: #1e293b;
+    --bg-control-hover: #334155;
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --border-color: #4b5563;
+    --focus-ring: #60a5fa;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg-control);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  padding: 2px 8px;
+}
+
+button:hover {
+  background: var(--bg-control-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+a {
+  color: inherit;
+}
+
+.workbench {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+
+.titlebar,
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  background: var(--bg-chrome);
+}
+
+.titlebar {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.titlebar-name {
+  font-weight: 600;
+}
+
+.titlebar-tools,
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workspace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+}
+
+.empty-state {
+  color: var(--text-secondary);
+}
+
+.statusbar {
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.about {
+  max-width: 32rem;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  padding: 16px;
+}
+
+.about h2 {
+  margin-top: 0;
+  font-size: 15px;
+}
+
+.about dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+}
+
+.about dt {
+  font-weight: 600;
+}
+
+.about dd {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

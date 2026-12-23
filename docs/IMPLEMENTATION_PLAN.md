@@ -1,0 +1,91 @@
+# Braceglass Implementation Plan
+
+English summary of the maintainer's plan (Japanese original: "Braceglass 実装計画", 2026-12-21, updated 2026-12-22). This file is the source of truth for agents working in this repository.
+
+## Decision
+
+Braceglass is built as a **separate repository**, a sister app of [XMLens](https://github.com/Lex0xF0C/XMLens), not as an XMLens extension. Reasons:
+
+1. XMLens deferred "CSV import and CSAF/JSON" on 2026-12-05 and focuses on XML/XSD work.
+2. Little code is shareable: XMLens `core` and `viz` are XML-shaped. Layout math, build and check scripts, and the editor shell are what carry over.
+3. Keeping JSON libraries out of XMLens protects both apps' bundle budgets and keeps each `AGENTS.md` short.
+4. A monorepo would change the XMLens repository layout and workflow first.
+
+Shared parts start as copies. If the same fix has to be made in both projects more than three times, extract a shared package. XML ↔ JSON conversion lives in Braceglass; XMLens links to it.
+
+## Priorities
+
+P0 = first release scope ("open, read, see the structure"), P1 = completes v1, P2 = after v1, P3 = later.
+
+| Feature                     | Priority | Notes                                                                                                                             |
+| --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Open and paste              | P0       | File picker, drag and drop, paste. JSON, JSONC, JSON Lines. UTF-8; BOM gives a warning.                                           |
+| Editor                      | P0       | CodeMirror 6: syntax error location, format, minify, sort keys.                                                                   |
+| Strict checks               | P0       | Duplicate keys, integers beyond 2^53, lone surrogates, trailing commas (RFC 8259, RFC 7493 I-JSON).                               |
+| Tree view                   | P0       | ARIA tree, lazy expansion, virtual scrolling, caret sync with the editor.                                                         |
+| Breadcrumb and JSON Pointer | P0       | Show and copy the JSON Pointer (RFC 6901) and JSONPath at the caret.                                                              |
+| Statistics                  | P0       | Counts per type, maximum depth, key frequency, array lengths, largest subtrees.                                                   |
+| Size tiers for large files  | P0       | Parse in a worker; above the limit the editor becomes read-only and the tree leads.                                               |
+| Shape summary               | P1       | Key presence rates and type mixes across objects in an array.                                                                     |
+| JSONPath query              | P1       | RFC 9535; highlight results and list them as pointers.                                                                            |
+| JSON Schema validation      | P1       | 2020-12, 2019-09, draft-07, draft-04. Click an error to jump. Schemas loaded by the user; `$ref` resolved only among local files. |
+| Treemap                     | P1       | Area = subtree byte size; SVG and PNG export.                                                                                     |
+| Structural diff             | P1       | Compare two documents by pointer; match array items by key; export JSON Patch (RFC 6902).                                         |
+| Table view                  | P1       | Arrays of objects as a table; CSV export.                                                                                         |
+| Schema reading              | P1       | `$ref` graph, definitions list, required-property table.                                                                          |
+| XML ↔ JSON conversion       | P2       | Default: W3C XPath Functions 3.1 XML representation of JSON (lossless). Other mappings named explicitly.                          |
+| Domain profiles             | P2       | CSAF 2.x, SARIF, CycloneDX, SPDX. Bundle schemas only after redistribution terms are verified.                                    |
+| Schema inference            | P2       | Draft a JSON Schema from samples.                                                                                                 |
+| Projects                    | P2       | Multiple files, document–schema mapping, IndexedDB, ZIP import/export.                                                            |
+| JSON5 input                 | P2       | For configuration files.                                                                                                          |
+| Other formats               | P3       | YAML / TOML conversion, jq-like transforms, JSON-LD expansion.                                                                    |
+
+## Architecture
+
+Packages mirror XMLens, with `schema` in place of `project`: `core` (DOM-free parse with offsets, pointer, stats, shape, diff), `schema` (JSON Schema adapter, `$ref` graph), `workers` (typed RPC), `viz` (layout math), `app` (UI). Every location in a document is addressed by a JSON Pointer, shared by the editor, tree, validation errors, and diff. The UI holds only summaries and pointers returned by workers; it never expands a huge document on the main thread.
+
+GitHub Pages constraints:
+
+- Static hosting only; `base: './'` for the `/Braceglass/` sub-path.
+- No response headers: no COOP/COEP, so no `SharedArrayBuffer`; CSP via `<meta>`, as in XMLens.
+- No remote `$ref` fetching: resolve through a `$id` → loaded-file table.
+- No `unsafe-eval`: code-generating validators and query engines are excluded.
+- File System Access API is Chromium-only; other browsers use file pickers and ZIP.
+- Offline support with a service worker after the first visit, as in XMLens.
+
+## Dependencies
+
+| Library                                  | License    | Role                                         | Decision                                                  |
+| ---------------------------------------- | ---------- | -------------------------------------------- | --------------------------------------------------------- |
+| preact (+ @preact/signals)               | MIT        | UI                                           | Adopted (same version as XMLens)                          |
+| CodeMirror 6 incl. @codemirror/lang-json | MIT        | Editor                                       | Adopted (M1)                                              |
+| jsonc-parser                             | MIT        | Tolerant parsing with positions and comments | P0; duplicate keys and big integers detected in a visitor |
+| @humanwhocodes/momoa                     | Apache-2.0 | AST with positions                           | Fallback                                                  |
+| @cfworker/json-schema                    | MIT        | JSON Schema validation (draft-04 to 2020-12) | First choice: no eval, no runtime dependencies            |
+| @hyperjump/json-schema                   | MIT        | Validation and linting                       | Runner-up (10 runtime dependencies)                       |
+| ajv                                      | MIT        | Validation                                   | Excluded: `new Function` conflicts with the CSP           |
+| json-p3                                  | MIT        | JSONPath (RFC 9535), Pointer, Patch          | Candidate: no runtime dependencies                        |
+| jsondiffpatch                            | MIT        | Structural diff                              | Optional; try a pointer-based diff first                  |
+
+Published versions and gzipped sizes are checked with `npm view` and a trial build before each dependency is added; anything above 100 KB gzipped is held for review.
+
+## Milestones
+
+Each milestone ends when its completion condition is met; there are no dates.
+
+- **M0 Foundation:** port build, CSP, CI, license / i18n / changelog checks, and Pages deployment from XMLens; write `AGENTS.md` and ADR-0001. Done when `npm run check` passes and an empty screen loads under the sub-path.
+- **M1 Open and read (P0):** parsing with offsets, editor, strict checks, tree view, pointer breadcrumb, statistics, size tiers and workers, offline support. Done when processing time and memory are measured on large real data and the tier thresholds are set.
+- **M2 Investigate (P1, first half):** JSONPath, JSON Schema validation, shape summary; compare @cfworker and @hyperjump on the official test suite and record it in an ADR. Done when RFC 9535 compliance-suite and JSON-Schema-Test-Suite results are published.
+- **M3 See and compare (P1, second half):** treemap, structural diff and JSON Patch, table view and CSV, schema reference graph; table alternatives for every chart; E2E and axe in English and Japanese. Done when all P1 features work by keyboard in both languages.
+- **v1 release:** confirm the name, finish README (en/ja) and About.
+- **M4 Connect (P2):** XML ↔ JSON conversion, link from XMLens, CSAF and other profiles, project save and ZIP. Done when only schemas with verified redistribution terms are bundled.
+
+## Open items and risks
+
+- **Name:** npm package name and trademarks for "Braceglass" are unverified; check before v1.
+- **Versions and sizes:** npm registry data for the candidate libraries is unverified; measure in the milestone that adds them.
+- **Validator accuracy:** how much of the official test suite @cfworker/json-schema passes is unverified; unsupported items are shown in the UI.
+- **Error locations:** validators return value pointers; map them to editor offsets with a pointer → offset table. Duplicate keys make a pointer ambiguous, so a display rule is needed.
+- **Bundled schemas:** redistribution terms for CSAF, SARIF, and others are unverified; users load them until checked.
+- **Large-file limits:** browser memory and worker transfer cost set the real limits; thresholds are measured in M1.
+- **Development environment:** Claude Code only (decided 2026-12-22). XMLens rules for Google AI Studio are not carried over.

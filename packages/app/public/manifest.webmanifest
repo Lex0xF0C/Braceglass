@@ -1,0 +1,11 @@
+{
+  "name": "Braceglass",
+  "short_name": "Braceglass",
+  "description": "Browser-only, MIT-licensed JSON structure analysis and visualization tool.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

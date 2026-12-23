@@ -1,0 +1,100 @@
+[
+  {
+    "name": "minimatch",
+    "versionRange": "^11.0.9",
+    "license": "BlueOak-1.0.0",
+    "reason": "permissive license, dev-only transitive dependency of eslint/typescript-eslint",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "@isaacs/nonrecursive-glob-match",
+    "versionRange": "^1.1.0",
+    "license": "BlueOak-1.0.0",
+    "reason": "permissive license, dev-only transitive dependency of eslint/typescript-eslint",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-android-arm64",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-darwin-arm64",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-darwin-x64",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-freebsd-x64",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-linux-arm-gnueabihf",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-linux-arm64-gnu",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-linux-arm64-musl",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-linux-x64-gnu",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-linux-x64-musl",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-win32-arm64-msvc",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "lightningcss-win32-x64-msvc",
+    "versionRange": "~1.33.0",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
+    "reviewed-by": "maintainer"
+  }
+]
