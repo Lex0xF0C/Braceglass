@@ -5,6 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0005] - 2026-12-29
+
+- **Sync:** PR #6
 - **Tool:** Claude Code
 - **Refs:** packages/app/src/App.tsx, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts
 
