@@ -147,6 +147,9 @@ test.describe('Open and read (M1)', () => {
     await page.getByRole('tab', { name: t('en', 'panel.shape') }).click();
     const panel = page.getByRole('tabpanel');
     await expect(panel.getByTestId('shape-pattern')).toHaveText("$['store']['books'][*]");
+    await expect(panel.getByRole('option', { name: /\['tags'\]\[\*\] \(1 item\)$/ })).toHaveCount(
+      1,
+    );
     const table = panel.getByRole('table', { name: t('en', 'shape.keysCaption', { count: 2 }) });
     await expect(table.getByRole('row', { name: /title/ })).toContainText('100%');
     await panel.getByRole('button', { name: t('en', 'shape.showFirst') }).click();

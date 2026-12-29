@@ -144,12 +144,14 @@ export function App({ initialLocale }: AppProps) {
   );
   const formatNumber = (value: number) => numberFormat.format(value);
   const formatPercent = (value: number) => percentFormat.format(value);
-  /** Uses `<key>.one` for counts that take the singular in this locale, when the key exists. */
-  const tCount = (key: string, count: number) => {
+  /** Uses `<key>.one` when `count` takes the singular in this locale and the key exists. */
+  const pluralKey = (key: string, count: number) => {
     const singular = `${key}.one`;
-    const useSingular = pluralRules.select(count) === 'one' && singular in CATALOGS[locale];
-    return t(useSingular ? singular : key, { count: formatNumber(count) });
+    return pluralRules.select(count) === 'one' && singular in CATALOGS[locale] ? singular : key;
   };
+  const tCount = (key: string, count: number) =>
+    t(pluralKey(key, count), { count: formatNumber(count) });
+
   const formatSize = (length: number) => {
     if (length >= 1024 * 1024) {
       return t('size.mb', { value: decimalFormat.format(length / (1024 * 1024)) });
@@ -791,6 +793,7 @@ export function App({ initialLocale }: AppProps) {
                 t={t}
                 formatNumber={formatNumber}
                 formatPercent={formatPercent}
+                pluralKey={pluralKey}
                 onPointer={revealPointer}
                 onQuery={queryPattern}
               />

@@ -86,6 +86,7 @@
   "shape.loading": "要約しています…",
   "shape.collection": "配列の要素",
   "shape.collectionOption": "{pattern}({items} 要素)",
+  "shape.collectionOption.one": "{pattern}({items} 要素)",
   "shape.showFirst": "最初の要素を表示",
   "shape.items": "要素数: {count}",
   "shape.itemTypes": "要素の型: {types}",

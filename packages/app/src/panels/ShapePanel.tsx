@@ -8,6 +8,8 @@ export interface ShapePanelProps {
   readonly t: Translate;
   readonly formatNumber: (value: number) => string;
   readonly formatPercent: (value: number) => string;
+  /** Message key for a count: `<key>.one` where the locale uses the singular. */
+  readonly pluralKey: (key: string, count: number) => string;
   readonly onPointer: (pointer: string) => void;
   /** Runs the collection's pattern as a JSONPath query. */
   readonly onQuery: (pattern: string) => void;
@@ -21,6 +23,7 @@ export function ShapePanel({
   t,
   formatNumber,
   formatPercent,
+  pluralKey,
   onPointer,
   onQuery,
 }: ShapePanelProps) {
@@ -58,7 +61,7 @@ export function ShapePanel({
           >
             {shape.collections.map((entry, index) => (
               <option key={entry.pattern} value={String(index)}>
-                {t('shape.collectionOption', {
+                {t(pluralKey('shape.collectionOption', entry.items), {
                   pattern: entry.pattern,
                   items: formatNumber(entry.items),
                 })}

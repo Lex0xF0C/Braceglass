@@ -86,6 +86,7 @@
   "shape.loading": "Summarizing…",
   "shape.collection": "Array items",
   "shape.collectionOption": "{pattern} ({items} items)",
+  "shape.collectionOption.one": "{pattern} ({items} item)",
   "shape.showFirst": "Show the first item",
   "shape.items": "Items: {count}",
   "shape.itemTypes": "Item types: {types}",
