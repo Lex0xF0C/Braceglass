@@ -13,6 +13,7 @@ Open it at <https://lex0xf0c.github.io/Braceglass/>. After the first visit it al
 - **Check:** syntax errors with their line and column, plus interoperability warnings: duplicate keys, integers beyond 2^53, numbers that overflow or lose precision, lone surrogates, noncharacters, byte order marks, comments, and trailing commas.
 - **Summarize:** counts per type, depth, most frequent keys, and the largest subtrees.
 - **Shape:** for the items of every array, how often each member name occurs and which types its values have, grouped by path pattern (for example `$['features'][*]`).
+- **Query:** JSONPath (RFC 9535) with filters and the standard functions; results are marked in the editor and listed with their paths. All 753 tests of the JSONPath Compliance Test Suite pass ([`docs/conformance.md`](./docs/conformance.md)).
 - **Tidy:** format, minify, and sort keys without changing how numbers and strings are written.
 - **Large files:** up to 8 MB everything is editable; up to 48 MB the editor is read-only; up to 128 MB the tree, problems, and statistics still work. See [`docs/performance.md`](./docs/performance.md).
 

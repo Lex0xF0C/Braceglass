@@ -64,7 +64,7 @@ GitHub Pages constraints:
 | @cfworker/json-schema                                        | MIT                   | JSON Schema validation (draft-04 to 2020-12)           | First choice: no eval, no runtime dependencies                                                            |
 | @hyperjump/json-schema                                       | MIT                   | Validation and linting                                 | Runner-up (10 runtime dependencies)                                                                       |
 | ajv                                                          | MIT                   | Validation                                             | Excluded: `new Function` conflicts with the CSP                                                           |
-| json-p3                                                      | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Candidate: no runtime dependencies                                                                        |
+| json-p3                                                      | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Not used: own engine over the parse index (ADR-0005)                                                      |
 | jsondiffpatch                                                | MIT                   | Structural diff                                        | Optional; try a pointer-based diff first                                                                  |
 
 Published versions and gzipped sizes are checked with `npm view` and a trial build before each dependency is added; anything above 100 KB gzipped is held for review.

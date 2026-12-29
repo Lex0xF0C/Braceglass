@@ -13,6 +13,8 @@ export type {
   OpenSummary,
   OpenTimings,
   PathStep,
+  QueryHit,
+  QueryOutcome,
   TreeRow,
   TreeWindow,
   WorkerEnvelope,

@@ -11,6 +11,8 @@
   --focus-ring: #005fcc;
   --bg-selection: #cce0ff;
   --bg-active-line: #f3f4f6;
+  --bg-query-match: #fff3bf;
+  --border-query-match: #b08800;
   --text-error: #b91c1c;
   --text-warning: #92400e;
   --syntax-key: #1d4ed8;
@@ -35,6 +37,8 @@
     --focus-ring: #60a5fa;
     --bg-selection: #1e3a8a;
     --bg-active-line: #172033;
+    --bg-query-match: #3d3200;
+    --border-query-match: #c9a100;
     --text-error: #fca5a5;
     --text-warning: #fcd34d;
     --syntax-key: #93c5fd;
@@ -411,6 +415,61 @@ code {
 
 .shape {
   padding: 8px;
+}
+
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.query-form input {
+  flex: 1;
+  min-width: 16ch;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+.query-status {
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.query-status.is-error {
+  color: var(--text-error);
+}
+
+.query-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.query-hit {
+  display: grid;
+  min-height: 24px;
+  align-items: center;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.query-hit-path,
+.query-hit-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.query-hit-where {
+  color: var(--text-secondary);
 }
 
 .shape-header {

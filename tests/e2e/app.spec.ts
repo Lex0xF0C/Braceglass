@@ -159,6 +159,41 @@ test.describe('Open and read (M1)', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('runs JSONPath queries and jumps to the results', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    await page.getByRole('tab', { name: t('en', 'panel.query') }).click();
+    const input = page.getByLabel(t('en', 'query.label'));
+    await input.fill('$.store.books[?@.price < 10].title');
+    await input.press('Enter');
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'query.results.one', { count: 1 }));
+    const results = panel.getByRole('list', { name: t('en', 'query.resultsLabel') });
+    await expect(results.getByRole('button')).toHaveCount(1);
+    await results.getByRole('button', { name: /\$\['store'\]\['books'\]\[0\]\['title'\]/ }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/store/books/0/title');
+    await expect(editorContent(page).locator('.cm-query-match')).toHaveCount(1);
+    await expectNoAxeViolations(page);
+
+    await input.fill('$.store[');
+    await input.press('Enter');
+    await expect(panel.getByRole('status')).toHaveText(
+      t('en', 'query.error.syntax', { position: 9 }),
+    );
+
+    // The shape summary can run its pattern as a query.
+    await page.getByRole('tab', { name: t('en', 'panel.shape') }).click();
+    await page.getByRole('button', { name: t('en', 'shape.query') }).click();
+    await expect(page.getByRole('tab', { name: t('en', 'panel.query') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(input).toHaveValue("$['store']['books'][*]");
+    await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
+      t('en', 'query.results', { count: 2 }),
+    );
+  });
+
   test('works in Japanese', async ({ page }) => {
     await openApp(page, 'ja');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
@@ -171,6 +206,13 @@ test.describe('Open and read (M1)', () => {
     await expectNoAxeViolations(page);
     await page.getByRole('tab', { name: t('ja', 'panel.shape') }).click();
     await expect(page.getByText(t('ja', 'shape.items', { count: 2 }))).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('tab', { name: t('ja', 'panel.query') }).click();
+    await page.getByLabel(t('ja', 'query.label')).fill('$..title');
+    await page.getByRole('button', { name: t('ja', 'query.run') }).click();
+    await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
+      t('ja', 'query.results', { count: 2 }),
+    );
     await expectNoAxeViolations(page);
   });
 });

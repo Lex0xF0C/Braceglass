@@ -14,6 +14,8 @@ import {
   type NodeLocation,
   type OpenSummary,
   type PathStep,
+  type QueryHit,
+  type QueryOutcome,
   type TreeRow,
 } from '@braceglass/workers';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -30,6 +32,7 @@ import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
 import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
 import { ProblemsPanel } from './panels/ProblemsPanel';
+import { QueryPanel } from './panels/QueryPanel';
 import { ShapePanel } from './panels/ShapePanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { TreeView } from './tree/TreeView';
@@ -51,8 +54,11 @@ interface Notice {
   readonly params?: MessageParams;
 }
 
-type BottomTab = 'problems' | 'stats' | 'shape';
-const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape'];
+type BottomTab = 'problems' | 'stats' | 'shape' | 'query';
+const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape', 'query'];
+
+/** Query results listed (and marked in the editor) at most. */
+const MAX_QUERY_HITS = 1000;
 
 const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,application/json,text/plain';
 
@@ -86,6 +92,9 @@ export function App({ initialLocale }: AppProps) {
     readonly summary: OpenSummary;
     readonly data: ShapeSummary | null | undefined;
   } | null>(null);
+  const [queryText, setQueryText] = useState('');
+  /** `undefined` while a query runs. */
+  const [queryOutcome, setQueryOutcome] = useState<QueryOutcome | null | undefined>(null);
 
   const aboutRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -165,6 +174,16 @@ export function App({ initialLocale }: AppProps) {
       });
   }, [bottomTab, doc.summary]);
 
+  // Mark query results in the editor.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) {
+      return;
+    }
+    const hits = queryOutcome?.ok && doc.tier !== 'huge' ? queryOutcome.hits : [];
+    editor.setHighlights(hits.map((hit) => ({ from: hit.keyStart ?? hit.start, to: hit.end })));
+  }, [queryOutcome, doc.tier]);
+
   // Mount the editor once.
   useEffect(() => {
     const host = editorHostRef.current;
@@ -206,6 +225,8 @@ export function App({ initialLocale }: AppProps) {
   }
 
   function applySummary(summary: OpenSummary) {
+    // Query results refer to the previous parse.
+    setQueryOutcome(null);
     setDoc((previous) => ({ ...previous, summary }));
     docRef.current = { ...docRef.current, summary };
     applyEditorDiagnostics(summary);
@@ -402,6 +423,35 @@ export function App({ initialLocale }: AppProps) {
         selectInEditor(found, false);
       })
       .catch(reportFailure);
+  }
+
+  function runQuery(text: string) {
+    const current = docRef.current.summary;
+    if (!current?.ok) {
+      return;
+    }
+    setQueryOutcome(undefined);
+    client()
+      .query(text, MAX_QUERY_HITS)
+      .then((outcome) => {
+        if (docRef.current.summary === current) {
+          setQueryOutcome(outcome);
+        }
+      })
+      .catch((error: unknown) => {
+        setQueryOutcome(null);
+        reportFailure(error);
+      });
+  }
+
+  function queryPattern(pattern: string) {
+    setQueryText(pattern);
+    setBottomTab('query');
+    runQuery(pattern);
+  }
+
+  function pickHit(hit: QueryHit) {
+    revealNode(hit.id, false);
   }
 
   function toggleRow(row: TreeRow, expand: boolean) {
@@ -645,6 +695,20 @@ export function App({ initialLocale }: AppProps) {
                 formatNumber={formatNumber}
                 formatPercent={formatPercent}
                 onPointer={revealPointer}
+                onQuery={queryPattern}
+              />
+            ) : bottomTab === 'query' ? (
+              <QueryPanel
+                text={queryText}
+                outcome={summary?.ok ? queryOutcome : null}
+                canRun={summary?.ok === true}
+                t={t}
+                tCount={tCount}
+                formatNumber={formatNumber}
+                onText={setQueryText}
+                onRun={runQuery}
+                onClear={() => setQueryOutcome(null)}
+                onPick={pickHit}
               />
             ) : (
               <StatsPanel
