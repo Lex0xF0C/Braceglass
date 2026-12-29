@@ -212,7 +212,16 @@ export function App({ initialLocale }: AppProps) {
         }
         client()
           .open({ type: 'text', text }, docRef.current.hint)
-          .then(applySummary)
+          .then((summary) => {
+            applySummary(summary);
+            // The caret usually moved while the parse was pending; locate it in the new tree.
+            if (summary.ok && lastCaret.current !== null) {
+              return client()
+                .locateOffset(lastCaret.current, true)
+                .then((found) => showLocation(found, true));
+            }
+            return undefined;
+          })
           .catch(reportFailure);
       },
       reparseDelayMs(docRef.current.summary?.length ?? 0),
