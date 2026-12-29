@@ -61,8 +61,8 @@ GitHub Pages constraints:
 | CodeMirror 6 (state, view, commands, language, lint, search) | MIT                   | Editor                                                 | Adopted in M1; JSON highlighting by a stream tokenizer, so `@codemirror/lang-json` is not used (ADR-0004) |
 | Own parser (`packages/core`, ADR-0003)                       | MIT (this repository) | Parsing with offsets, JSONC, JSON Lines, strict checks | Adopted in M1 instead of jsonc-parser                                                                     |
 | jsonc-parser, @humanwhocodes/momoa                           | MIT, Apache-2.0       | Tolerant parsing / AST with positions                  | Not used (ADR-0003)                                                                                       |
-| @cfworker/json-schema                                        | MIT                   | JSON Schema validation (draft-04 to 2020-12)           | First choice: no eval, no runtime dependencies                                                            |
-| @hyperjump/json-schema                                       | MIT                   | Validation and linting                                 | Runner-up (10 runtime dependencies)                                                                       |
+| @cfworker/json-schema                                        | MIT                   | JSON Schema validation (draft-04 to 2020-12)           | Adopted in M2 (4.2.0): no eval, no runtime dependencies (ADR-0006)                                        |
+| @hyperjump/json-schema                                       | MIT                   | Validation and linting                                 | Not used: compared in ADR-0006 (7 runtime dependencies, fetches unregistered references)                  |
 | ajv                                                          | MIT                   | Validation                                             | Excluded: `new Function` conflicts with the CSP                                                           |
 | json-p3                                                      | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Not used: own engine over the parse index (ADR-0005)                                                      |
 | jsondiffpatch                                                | MIT                   | Structural diff                                        | Optional; try a pointer-based diff first                                                                  |
@@ -84,7 +84,7 @@ Each milestone ends when its completion condition is met; there are no dates.
 
 - **Name:** npm package name and trademarks for "Braceglass" are unverified; check before v1.
 - **Versions and sizes:** npm registry data for the candidate libraries is unverified; measure in the milestone that adds them.
-- **Validator accuracy:** how much of the official test suite @cfworker/json-schema passes is unverified; unsupported items are shown in the UI.
+- **Validator accuracy:** measured in M2 ([`docs/conformance.md`](./conformance.md)); formats without a checker and unknown keywords are named in the UI.
 - **Error locations:** validators return value pointers; map them to editor offsets with a pointer → offset table. Duplicate keys make a pointer ambiguous, so a display rule is needed.
 - **Bundled schemas:** redistribution terms for CSAF, SARIF, and others are unverified; users load them until checked.
 - **Large-file limits:** measured in M1 ([`docs/performance.md`](./performance.md)): editable up to 8 MiB, read-only editor up to 48 MiB, tree only up to 128 MiB. Worker memory grows with the number of values, not only the file size.

@@ -3,6 +3,7 @@ import {
   cspViolations,
   editorContent,
   expectNoAxeViolations,
+  fixture,
   openApp,
   openFixture,
   t,
@@ -194,6 +195,38 @@ test.describe('Open and read (M1)', () => {
     );
   });
 
+  test('validates against loaded schemas and jumps to problems', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'people.json');
+    await page.getByRole('tab', { name: t('en', 'panel.schema') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'schema.none'));
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    await expect(panel.getByLabel(t('en', 'schema.main'))).toHaveValue('0');
+    await panel.getByRole('button', { name: t('en', 'schema.validate') }).click();
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'schema.invalid', { count: 2 }));
+    await expect(
+      panel.getByText(t('en', 'schema.draftUsed.declared', { draft: '2020-12' })),
+    ).toBeVisible();
+    const issues = panel.getByRole('list', { name: t('en', 'schema.issuesLabel') });
+    await issues.getByRole('button', { name: /\/people\/1\/age/ }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/people/1/age');
+    await expectNoAxeViolations(page);
+
+    // Without format assertion the invalid email is accepted.
+    await panel.getByLabel(t('en', 'schema.assertFormat')).uncheck();
+    await panel.getByRole('button', { name: t('en', 'schema.validate') }).click();
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'schema.invalid.one', { count: 1 }));
+
+    // A reference that no loaded file provides is reported, not fetched.
+    await panel.getByRole('button', { name: t('en', 'schema.clear') }).click();
+    await page.getByTestId('schema-input').setInputFiles(fixture('people.schema.json'));
+    await panel.getByRole('button', { name: t('en', 'schema.validate') }).click();
+    await expect(panel.getByRole('status')).toContainText('defs.schema.json');
+  });
+
   test('works in Japanese', async ({ page }) => {
     await openApp(page, 'ja');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
@@ -212,6 +245,16 @@ test.describe('Open and read (M1)', () => {
     await page.getByRole('button', { name: t('ja', 'query.run') }).click();
     await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
       t('ja', 'query.results', { count: 2 }),
+    );
+    await expectNoAxeViolations(page);
+    await openFixture(page, 'people.json');
+    await page.getByRole('tab', { name: t('ja', 'panel.schema') }).click();
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    await page.getByRole('button', { name: t('ja', 'schema.validate') }).click();
+    await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
+      t('ja', 'schema.invalid', { count: 2 }),
     );
     await expectNoAxeViolations(page);
   });

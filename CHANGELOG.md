@@ -7,6 +7,22 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0008] - 2026-12-29
+
+- **Sync:** PR #9
+- **Tool:** Claude Code
+- **Refs:** packages/schema/, packages/workers/, packages/app/src/App.tsx, packages/app/src/panels/SchemaPanel.tsx, packages/app/src/styles.css, package.json, package-lock.json, locales/en.json, locales/ja.json, THIRD_PARTY_NOTICES.md, packages/app/public/THIRD_PARTY_NOTICES.md, scripts/generate-notices.mjs, scripts/generate-notices.test.mjs, scripts/notice-supplements/, scripts/compare-validators.mjs, scripts/vendor-json-schema-suite.mjs, tests/conformance/json-schema/, tests/fixtures/, tests/e2e/app.spec.ts, docs/adr/0006-json-schema-validator.md, docs/conformance.md, docs/IMPLEMENTATION_PLAN.md, AGENTS.md, README.md, README.ja.md
+
+### Added
+
+- **JSON Schema validation (M2):** a Schema tab loads one or more schema files, picks the main schema and the draft (from `$schema`, or 2020-12, 2019-09, draft-07, draft-04), and validates the document in the worker, JSON Lines record by record. Problems list the instance pointer, a localized message per keyword, the validator's own message, and line and column; a click reveals the value. After a first validation the document is validated again whenever it is parsed. Unknown keywords and formats without a check are named. Documents above 48 MiB are not validated.
+- **`packages/schema`:** adapter for `@cfworker/json-schema` 4.2.0 (MIT, no runtime dependencies, no code generation; ADR-0006). References resolve only among loaded files, under their `$id` or a local URI built from the file name (`https://braceglass.invalid/schemas/<name>`); nothing is fetched. Format assertion can be switched off, and summary errors of combining keywords are folded into a count.
+- **Conformance:** the JSON-Schema-Test-Suite (commit `5010d02`, MIT) is vendored as one bundle and runs for each draft with the unit tests, against published expected results (`docs/conformance.md`). `scripts/compare-validators.mjs` reproduces the comparison with `@hyperjump/json-schema`.
+
+### Changed
+
+- **Third-party notices:** `@cfworker/json-schema` ships no license file, so its upstream MIT license and third-party notices are added from `scripts/notice-supplements/`; the notices generator now prints supplements also for packages without a license file.
+
 ## [DEV-0007] - 2026-12-29
 
 - **Sync:** PR #8

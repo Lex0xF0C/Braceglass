@@ -1,0 +1,6 @@
+{
+  "people": [
+    { "name": "Ann", "age": 30, "email": "ann@example.org" },
+    { "name": "Bo", "age": "x", "email": "not-an-email" }
+  ]
+}

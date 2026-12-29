@@ -140,4 +140,58 @@ describe('decodeUtf8', () => {
     });
     expect(engine.query('$.a[', 10)).toMatchObject({ ok: false, reason: 'invalid', position: 4 });
   });
+  it('validates against loaded schemas and locates the issues', () => {
+    const engine = new DocumentEngine();
+    const base = { main: 0, draft: 'auto' as const, assertFormat: true, maxIssues: 10 };
+    const schema = {
+      name: 'person.json',
+      text: '{"$schema": "http://json-schema.org/draft-07/schema#", "properties": {"age": {"$ref": "defs.json#/definitions/age"}}}',
+    };
+    const defs = { name: 'defs.json', text: '{"definitions": {"age": {"type": "integer"}}}' };
+    expect(engine.validate({ ...base, schemas: [schema, defs] })).toEqual({
+      ok: false,
+      reason: 'no-document',
+    });
+    const source = '{"name": "Ann", "age": "x"}';
+    openText(engine, source);
+    const outcome = engine.validate({ ...base, schemas: [schema, defs] });
+    expect(outcome).toMatchObject({ ok: true, valid: false, draft: '7', draftSource: 'declared' });
+    if (!outcome.ok) {
+      throw new Error('validation failed to run');
+    }
+    expect(outcome.issues.map((issue) => [issue.pointer, issue.keyword])).toEqual([
+      ['/age', 'type'],
+    ]);
+    expect(outcome.issues[0]).toMatchObject({ line: 1, keyStart: source.indexOf('"age"') });
+
+    expect(
+      engine.validate({ ...base, schemas: [{ name: 'bad.json', text: '{"a" 1}' }] }),
+    ).toMatchObject({
+      ok: false,
+      reason: 'schema-syntax',
+      file: 'bad.json',
+      line: 1,
+      column: 6,
+    });
+    expect(engine.validate({ ...base, schemas: [schema] })).toMatchObject({
+      ok: false,
+      reason: 'unresolved-ref',
+    });
+  });
+
+  it('validates JSON Lines record by record', () => {
+    const engine = new DocumentEngine();
+    engine.open({ type: 'text', text: '{"id": 1}\n{"id": "2"}\n' }, 'jsonl');
+    const outcome = engine.validate({
+      schemas: [{ name: 's.json', text: '{"properties": {"id": {"type": "integer"}}}' }],
+      main: 0,
+      draft: '2020-12',
+      assertFormat: false,
+      maxIssues: 10,
+    });
+    expect(outcome).toMatchObject({ ok: true, valid: false, records: 2, draftSource: 'chosen' });
+    if (outcome.ok) {
+      expect(outcome.issues.map((issue) => issue.pointer)).toEqual(['/1/id']);
+    }
+  });
 });

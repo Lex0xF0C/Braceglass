@@ -52,7 +52,7 @@ packages/app/      Vite + Preact app: UI, i18n wiring, browser adapters.
   index.html       Holds the canonical production CSP <meta>; must equal PRODUCTION_CSP in vite.config.ts.
   src/main.tsx     Thin entry point only (mounts the app). Do NOT add feature code here.
   public/          Static files copied as is (manifest, icon, THIRD_PARTY_NOTICES.md).
-packages/schema/   (planned, M2) JSON Schema adapter and $ref graph.
+packages/schema/   JSON Schema adapter (@cfworker/json-schema, ADR-0006), local $ref resolution, suite runner.
 packages/workers/  Document worker (source text, parse index, tree expansion) and its typed client.
 packages/viz/      (planned, M3) Layout math for treemap and graphs, DOM-free.
 profiles/<id>/     (planned, M4) Domain profiles (CSAF, SARIF, ...) with PROVENANCE.md.

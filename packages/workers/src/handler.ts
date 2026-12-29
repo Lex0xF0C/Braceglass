@@ -22,5 +22,7 @@ export function handleRequest(engine: DocumentEngine, request: WorkerRequest): W
       return { op: 'shape', shape: engine.shape() };
     case 'query':
       return { op: 'query', outcome: engine.query(request.text, request.maxHits) };
+    case 'validate':
+      return { op: 'validate', outcome: engine.validate(request.options) };
   }
 }

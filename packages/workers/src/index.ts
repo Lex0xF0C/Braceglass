@@ -6,6 +6,7 @@ export {
 } from './client';
 export { DocumentEngine, decodeUtf8 } from './engine';
 export { handleRequest } from './handler';
+export { MAX_VALIDATE_LENGTH } from './protocol';
 export type {
   DocumentInput,
   LocatedDiagnostic,
@@ -15,6 +16,10 @@ export type {
   PathStep,
   QueryHit,
   QueryOutcome,
+  LocatedIssue,
+  SchemaFileInput,
+  ValidateRequestOptions,
+  ValidationOutcome,
   TreeRow,
   TreeWindow,
   WorkerEnvelope,

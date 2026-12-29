@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["people"],
+  "properties": {
+    "people": {
+      "type": "array",
+      "items": { "$ref": "defs.schema.json#/$defs/person" }
+    }
+  }
+}
