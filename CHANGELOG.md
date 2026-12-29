@@ -5,6 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0003] - 2026-12-29
+
+- **Sync:** PR #4
 - **Tool:** Claude Code
 - **Refs:** packages/core/src/parse.ts, packages/core/src/diagnostics.ts, packages/core/src/analyze.ts, packages/core/src/navigate.ts, packages/core/src/jsonpath.ts, packages/core/src/lines.ts, packages/core/src/stats.ts, packages/core/src/serialize.ts, packages/core/src/index.ts, docs/adr/0003-own-json-parser.md, docs/adr/0001-technology-stack.md, docs/IMPLEMENTATION_PLAN.md
 
