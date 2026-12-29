@@ -18,8 +18,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit && tsc -p packages/core/tsconfig.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/workers/tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:e2e": "vite build && playwright test --config tests/e2e/playwright.config.ts",
     "i18n:check": "node scripts/check-i18n.mjs",
     "license:check": "node scripts/check-licenses.mjs",
     "notices:generate": "node scripts/generate-notices.mjs",
@@ -28,8 +29,11 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run i18n:check && npm run license:check && npm run notices:check && npm run changelog:check"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",

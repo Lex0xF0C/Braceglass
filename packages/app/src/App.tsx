@@ -1,31 +1,430 @@
 import {
+  NodeKind,
   formatMessage,
   SUPPORTED_LOCALES,
+  type FormatHint,
   type LocaleCode,
   type MessageParams,
 } from '@braceglass/core';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import {
+  DocumentClient,
+  WorkerRequestError,
+  type LocatedDiagnostic,
+  type NodeLocation,
+  type OpenSummary,
+  type PathStep,
+  type TreeRow,
+} from '@braceglass/workers';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CATALOGS } from './catalogs';
 import { APP_VERSION, SOURCE_URL } from './constants';
+import {
+  formatHintForFileName,
+  reparseDelayMs,
+  tierForLength,
+  TIER_LIMITS,
+  type SizeTier,
+} from './document';
+import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
+import type { Translate } from './i18nContext';
+import { Breadcrumb } from './panels/Breadcrumb';
+import { ProblemsPanel } from './panels/ProblemsPanel';
+import { StatsPanel } from './panels/StatsPanel';
+import { TreeView } from './tree/TreeView';
 
 export interface AppProps {
   readonly initialLocale: LocaleCode;
 }
 
+interface DocumentState {
+  readonly name: string | null;
+  readonly hint: FormatHint;
+  readonly tier: SizeTier;
+  readonly summary: OpenSummary | null;
+}
+
+interface Notice {
+  readonly kind: 'info' | 'error';
+  readonly key: string;
+  readonly params?: MessageParams;
+}
+
+const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,application/json,text/plain';
+
+function createClient(): DocumentClient {
+  return new DocumentClient(
+    () =>
+      new Worker(new URL('../../workers/src/documentWorker.ts', import.meta.url), {
+        type: 'module',
+      }),
+  );
+}
+
 export function App({ initialLocale }: AppProps) {
   const [locale, setLocale] = useState<LocaleCode>(initialLocale);
-  const aboutRef = useRef<HTMLDialogElement>(null);
+  const [doc, setDoc] = useState<DocumentState>({
+    name: null,
+    hint: 'auto',
+    tier: 'full',
+    summary: null,
+  });
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [visibleRows, setVisibleRows] = useState(0);
+  const [location, setLocation] = useState<NodeLocation | null>(null);
+  const [scrollRequest, setScrollRequest] = useState<{ row: number; nonce: number } | null>(null);
+  const [caret, setCaret] = useState<{ line: number; column: number } | null>(null);
+  const [bottomTab, setBottomTab] = useState<'problems' | 'stats'>('problems');
 
-  const t = (key: string, params?: MessageParams): string =>
-    formatMessage(CATALOGS[locale], key, params, CATALOGS.en);
+  const aboutRef = useRef<HTMLDialogElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const editorHostRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<JsonEditor | null>(null);
+  const clientRef = useRef<DocumentClient | null>(null);
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const reparseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const caretTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nonce = useRef(0);
+
+  const t: Translate = (key, params) => formatMessage(CATALOGS[locale], key, params, CATALOGS.en);
+  const tRef = useRef(t);
+  tRef.current = t;
+  const numberFormat = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const decimalFormat = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
+    [locale],
+  );
+  const formatNumber = (value: number) => numberFormat.format(value);
+  const formatSize = (length: number) => {
+    if (length >= 1024 * 1024) {
+      return t('size.mb', { value: decimalFormat.format(length / (1024 * 1024)) });
+    }
+    if (length >= 1024) {
+      return t('size.kb', { value: decimalFormat.format(length / 1024) });
+    }
+    return t('size.chars', { value: formatNumber(length) });
+  };
+
+  const client = (): DocumentClient => {
+    clientRef.current ??= createClient();
+    return clientRef.current;
+  };
 
   useEffect(() => {
     document.documentElement.lang = locale;
     document.title = t('app.title');
+    editorRef.current?.setLabels({
+      ariaLabel: t('editor.label'),
+      placeholder: t('editor.placeholder'),
+    });
+    applyEditorDiagnostics(docRef.current.summary);
   }, [locale]);
 
+  // Mount the editor once.
+  useEffect(() => {
+    const host = editorHostRef.current;
+    if (!host) {
+      return undefined;
+    }
+    const editor = mountJsonEditor({
+      host,
+      ariaLabel: tRef.current('editor.label'),
+      placeholder: tRef.current('editor.placeholder'),
+      onChange: () => scheduleReparse(),
+      onCaret: (offset, line, column) => scheduleCaretSync(offset, line, column),
+      onFileDrop: (file) => void openFile(file),
+    });
+    editorRef.current = editor;
+    return () => {
+      editor.destroy();
+      clientRef.current?.dispose();
+    };
+  }, []);
+
+  function applyEditorDiagnostics(summary: OpenSummary | null) {
+    const editor = editorRef.current;
+    if (!editor) {
+      return;
+    }
+    if (!summary || docRef.current.tier !== 'full') {
+      editor.setDiagnostics([]);
+      return;
+    }
+    editor.setDiagnostics(
+      summary.diagnostics.map((d) => ({
+        from: d.range.start,
+        to: d.range.end,
+        severity: d.severity,
+        message: tRef.current(d.messageKey, d.params),
+      })),
+    );
+  }
+
+  function applySummary(summary: OpenSummary) {
+    setDoc((previous) => ({ ...previous, summary }));
+    docRef.current = { ...docRef.current, summary };
+    applyEditorDiagnostics(summary);
+    setVisibleRows(summary.ok ? summary.visibleRows : 0);
+    setRevision((value) => value + 1);
+    if (!summary.ok) {
+      setLocation(null);
+      setBottomTab('problems');
+    }
+  }
+
+  function reportFailure(error: unknown) {
+    if (error instanceof WorkerRequestError && error.reason === 'cancelled') {
+      return;
+    }
+    const reason = error instanceof WorkerRequestError ? error.reason : 'failed';
+    setNotice({ kind: 'error', key: `notice.worker.${reason}` });
+  }
+
+  function scheduleReparse() {
+    if (reparseTimer.current) {
+      clearTimeout(reparseTimer.current);
+    }
+    const editor = editorRef.current;
+    if (docRef.current.tier !== 'full' || !editor) {
+      return;
+    }
+    reparseTimer.current = setTimeout(
+      () => {
+        reparseTimer.current = null;
+        const text = editor.getText();
+        if (text.length === 0) {
+          setDoc((previous) => ({ ...previous, summary: null }));
+          docRef.current = { ...docRef.current, summary: null };
+          applyEditorDiagnostics(null);
+          setVisibleRows(0);
+          setLocation(null);
+          return;
+        }
+        client()
+          .open({ type: 'text', text }, docRef.current.hint)
+          .then(applySummary)
+          .catch(reportFailure);
+      },
+      reparseDelayMs(docRef.current.summary?.length ?? 0),
+    );
+  }
+
+  function showLocation(found: NodeLocation | null, scroll: boolean) {
+    setLocation(found);
+    if (!found) {
+      return;
+    }
+    setVisibleRows(found.visibleRows);
+    setRevision((value) => value + 1);
+    if (scroll && found.row >= 0) {
+      nonce.current += 1;
+      setScrollRequest({ row: found.row, nonce: nonce.current });
+    }
+  }
+
+  function scheduleCaretSync(offset: number, line: number, column: number) {
+    setCaret({ line, column });
+    if (caretTimer.current) {
+      clearTimeout(caretTimer.current);
+    }
+    caretTimer.current = setTimeout(() => {
+      if (!docRef.current.summary?.ok) {
+        return;
+      }
+      client()
+        .locateOffset(offset, true)
+        .then((found) => showLocation(found, true))
+        .catch(reportFailure);
+    }, 120);
+  }
+
+  async function openFile(file: File) {
+    const hint = formatHintForFileName(file.name);
+    const tier = tierForLength(file.size);
+    if (tier === 'too-large') {
+      setNotice({
+        kind: 'error',
+        key: 'notice.tooLarge',
+        params: {
+          name: file.name,
+          size: formatSize(file.size),
+          limit: formatSize(TIER_LIMITS.huge),
+        },
+      });
+      return;
+    }
+    setBusy(true);
+    setNotice({ kind: 'info', key: 'notice.opening', params: { name: file.name } });
+    try {
+      const bytes = await file.arrayBuffer();
+      const editor = editorRef.current;
+      const next: DocumentState = { name: file.name, hint, tier, summary: null };
+      setDoc(next);
+      docRef.current = next;
+      setLocation(null);
+      setCaret(null);
+      if (editor) {
+        // Decode for the editor before the bytes are transferred to the worker.
+        const text =
+          tier === 'huge' ? '' : new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+        editor.setDocument(text, tier === 'full' ? 'edit' : 'read-only', tier === 'full');
+      }
+      const summary = await client().open({ type: 'bytes', bytes }, hint);
+      applySummary(summary);
+      setNotice({
+        kind: 'info',
+        key: summary.ok ? `notice.opened.${tier}` : 'notice.openedWithError',
+        params: { name: file.name, ms: formatNumber(Math.round(summary.timings.parseMs)) },
+      });
+    } catch (error) {
+      reportFailure(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rewrite(indent: number, sortKeys: boolean, key: string) {
+    const editor = editorRef.current;
+    if (!editor || !docRef.current.summary?.ok || docRef.current.tier !== 'full') {
+      return;
+    }
+    try {
+      if (reparseTimer.current) {
+        // Parse pending edits first so that the rewrite starts from the text on screen.
+        clearTimeout(reparseTimer.current);
+        reparseTimer.current = null;
+        applySummary(
+          await client().open({ type: 'text', text: editor.getText() }, docRef.current.hint),
+        );
+      }
+      const summary = docRef.current.summary;
+      if (!summary?.ok) {
+        return;
+      }
+      const text = await client().serialize(indent, sortKeys);
+      if (text !== null) {
+        editor.replaceAll(text);
+        const hadComments = (summary.diagnosticCounts['strict.comment'] ?? 0) > 0;
+        setNotice({ kind: 'info', key: hadComments ? `${key}.commentsRemoved` : key });
+      }
+    } catch (error) {
+      reportFailure(error);
+    }
+  }
+
+  function selectInEditor(found: NodeLocation | null, focus: boolean) {
+    if (found && docRef.current.tier !== 'huge') {
+      editorRef.current?.select(found.keyStart ?? found.start, found.end, focus);
+    }
+  }
+
+  function selectRow(row: TreeRow) {
+    client()
+      .locateNode(row.id, false)
+      .then((found) => {
+        setLocation(found);
+        selectInEditor(found, false);
+      })
+      .catch(reportFailure);
+  }
+
+  function revealNode(id: number, focusEditor: boolean) {
+    client()
+      .locateNode(id, true)
+      .then((found) => {
+        showLocation(found, true);
+        selectInEditor(found, focusEditor);
+      })
+      .catch(reportFailure);
+  }
+
+  function revealPointer(pointer: string) {
+    client()
+      .locatePointer(pointer, true)
+      .then((found) => {
+        showLocation(found, true);
+        selectInEditor(found, false);
+      })
+      .catch(reportFailure);
+  }
+
+  function toggleRow(row: TreeRow, expand: boolean) {
+    client()
+      .toggle(row.id, expand)
+      .then((rows) => {
+        setVisibleRows(rows);
+        setRevision((value) => value + 1);
+      })
+      .catch(reportFailure);
+  }
+
+  function pickDiagnostic(diagnostic: LocatedDiagnostic) {
+    if (docRef.current.tier !== 'huge') {
+      editorRef.current?.select(diagnostic.range.start, diagnostic.range.end, true);
+    }
+    if (docRef.current.summary?.ok && diagnostic.pointer !== undefined) {
+      revealPointer(diagnostic.pointer);
+    }
+  }
+
+  function copy(kind: 'pointer' | 'jsonPath', text: string) {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => setNotice({ kind: 'info', key: `notice.copied.${kind}` }))
+      .catch(() => setNotice({ kind: 'error', key: 'notice.copyFailed' }));
+  }
+
+  function describeRow(row: TreeRow): { label: string; value: string; valueClass: string } {
+    let label: string;
+    if (row.level === 1) {
+      label = doc.summary?.format === 'jsonl' ? t('tree.records') : t('tree.root');
+    } else {
+      label = row.key ?? `[${row.index ?? 0}]`;
+    }
+    switch (row.kind) {
+      case NodeKind.Object:
+        return {
+          label,
+          value: t('tree.object', { count: formatNumber(row.childCount) }),
+          valueClass: 'value-container',
+        };
+      case NodeKind.Array:
+        return {
+          label,
+          value: t('tree.array', { count: formatNumber(row.childCount) }),
+          valueClass: 'value-container',
+        };
+      case NodeKind.String:
+        return { label, value: row.preview, valueClass: 'value-string' };
+      case NodeKind.Number:
+        return { label, value: row.preview, valueClass: 'value-number' };
+      default:
+        return { label, value: row.preview, valueClass: 'value-literal' };
+    }
+  }
+
+  const summary = doc.summary;
+  const canRewrite = !busy && doc.tier === 'full' && summary?.ok === true;
+  const formatLabel = summary ? t(`format.${summary.format}`) : null;
+
   return (
-    <div class="workbench">
+    <div
+      class="workbench"
+      onDragOver={(event) => {
+        if (event.dataTransfer?.types.includes('Files')) {
+          event.preventDefault();
+        }
+      }}
+      onDrop={(event) => {
+        const file = event.dataTransfer?.files[0];
+        if (file) {
+          event.preventDefault();
+          void openFile(file);
+        }
+      }}
+    >
       <header class="titlebar">
         <span class="titlebar-name">{t('app.title')}</span>
         <div class="titlebar-tools">
@@ -48,13 +447,175 @@ export function App({ initialLocale }: AppProps) {
         </div>
       </header>
 
+      <div class="toolbar" role="toolbar" aria-label={t('toolbar.label')}>
+        <button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy}>
+          {t('toolbar.open')}
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPT}
+          class="visually-hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="file-input"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) {
+              void openFile(file);
+            }
+          }}
+        />
+        <span class="toolbar-separator" aria-hidden="true" />
+        <button
+          type="button"
+          disabled={!canRewrite}
+          onClick={() => void rewrite(2, false, 'notice.formatted')}
+        >
+          {t('toolbar.format')}
+        </button>
+        <button
+          type="button"
+          disabled={!canRewrite}
+          onClick={() => void rewrite(0, false, 'notice.minified')}
+        >
+          {t('toolbar.minify')}
+        </button>
+        <button
+          type="button"
+          disabled={!canRewrite}
+          onClick={() => void rewrite(2, true, 'notice.sorted')}
+        >
+          {t('toolbar.sortKeys')}
+        </button>
+        <p class={`notice notice-${notice?.kind ?? 'info'}`} role="status" aria-live="polite">
+          {notice ? t(notice.key, notice.params) : ''}
+        </p>
+      </div>
+
       <main class="workspace">
-        <p class="empty-state">{t('workspace.empty')}</p>
+        <section class="pane pane-editor" aria-label={t('pane.editor')}>
+          <Breadcrumb
+            location={location}
+            t={t}
+            onStep={(step: PathStep) => revealNode(step.id, false)}
+            onCopy={copy}
+          />
+          <div
+            ref={editorHostRef}
+            class={`editor-host${doc.tier === 'huge' ? ' is-hidden' : ''}`}
+            data-testid="editor"
+          />
+          {doc.tier === 'huge' ? <p class="pane-message">{t('editor.hiddenHuge')}</p> : null}
+          {doc.tier === 'large' ? <p class="pane-note">{t('editor.readOnlyLarge')}</p> : null}
+        </section>
+
+        <section class="pane pane-tree" aria-label={t('pane.tree')}>
+          {summary?.ok ? (
+            <TreeView
+              revision={revision}
+              visibleRows={visibleRows}
+              selectedId={location?.id ?? null}
+              scrollRequest={scrollRequest}
+              label={t('tree.label')}
+              fetchWindow={(start, count) => client().window(start, count)}
+              onSelect={selectRow}
+              onToggle={toggleRow}
+              onActivate={(row) => revealNode(row.id, true)}
+              onSelectParent={(row) => revealNode(row.parent, false)}
+              describeRow={describeRow}
+            />
+          ) : (
+            <p class="pane-message">{summary ? t('tree.syntaxError') : t('workspace.empty')}</p>
+          )}
+        </section>
+
+        <section class="pane pane-bottom">
+          <div role="tablist" aria-label={t('panel.label')} class="tabs">
+            {(['problems', 'stats'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`tab-${tab}`}
+                aria-controls={`panel-${tab}`}
+                aria-selected={bottomTab === tab}
+                tabIndex={bottomTab === tab ? 0 : -1}
+                onClick={() => setBottomTab(tab)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                    event.preventDefault();
+                    const next = tab === 'problems' ? 'stats' : 'problems';
+                    setBottomTab(next);
+                    document.getElementById(`tab-${next}`)?.focus();
+                  }
+                }}
+              >
+                {tab === 'problems' && summary
+                  ? t('panel.problemsCount', { count: formatNumber(summary.diagnostics.length) })
+                  : t(`panel.${tab}`)}
+              </button>
+            ))}
+          </div>
+          <div
+            role="tabpanel"
+            id={`panel-${bottomTab}`}
+            aria-labelledby={`tab-${bottomTab}`}
+            class="tabpanel"
+            tabIndex={0}
+          >
+            {bottomTab === 'problems' ? (
+              summary ? (
+                <ProblemsPanel
+                  diagnostics={summary.diagnostics}
+                  counts={summary.diagnosticCounts}
+                  t={t}
+                  formatNumber={formatNumber}
+                  onPick={pickDiagnostic}
+                />
+              ) : (
+                <p class="panel-empty">{t('problems.noDocument')}</p>
+              )
+            ) : (
+              <StatsPanel
+                stats={summary?.ok ? summary.stats : null}
+                t={t}
+                formatNumber={formatNumber}
+                onPointer={revealPointer}
+              />
+            )}
+          </div>
+        </section>
       </main>
 
       <footer class="statusbar">
-        <span>{t('status.localOnly')}</span>
-        <span>{t('status.version', { version: APP_VERSION })}</span>
+        <span class="statusbar-group">
+          {formatLabel ? <span data-testid="format">{formatLabel}</span> : null}
+          {summary ? <span>{formatSize(summary.length)}</span> : null}
+          {summary ? <span data-testid="tier">{t(`tier.${doc.tier}`)}</span> : null}
+          {summary ? (
+            <span>
+              {t('status.parseTime', { ms: formatNumber(Math.round(summary.timings.parseMs)) })}
+            </span>
+          ) : null}
+          {summary?.invalidUtf8 ? (
+            <span class="status-warning">{t('status.invalidUtf8')}</span>
+          ) : null}
+          {caret && doc.tier !== 'huge' ? (
+            <span>
+              {t('status.caret', {
+                line: formatNumber(caret.line),
+                column: formatNumber(caret.column),
+              })}
+            </span>
+          ) : null}
+          {busy ? <span>{t('status.busy')}</span> : null}
+        </span>
+        <span class="statusbar-group">
+          <span>{t('status.localOnly')}</span>
+          <span>{t('status.version', { version: APP_VERSION })}</span>
+        </span>
       </footer>
 
       <dialog ref={aboutRef} class="about" aria-labelledby="about-title">

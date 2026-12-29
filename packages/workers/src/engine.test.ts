@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { DocumentEngine, decodeUtf8 } from './engine';
+
+const SOURCE = '{"a": [10, 20, 30], "b": {"c": {"d": true}}, "e": "x"}';
+
+function openText(engine: DocumentEngine, text: string) {
+  const summary = engine.open({ type: 'text', text }, 'auto');
+  if (!summary.ok) {
+    throw new Error(`parse failed: ${JSON.stringify(summary.diagnostics)}`);
+  }
+  return summary;
+}
+
+describe('DocumentEngine', () => {
+  it('opens a document with the root expanded', () => {
+    const engine = new DocumentEngine();
+    const summary = openText(engine, SOURCE);
+    expect(summary.format).toBe('json');
+    expect(summary.visibleRows).toBe(4);
+    const window = engine.window(0, 10);
+    expect(window.rows.map((r) => [r.level, r.key, r.childCount, r.expanded])).toEqual([
+      [1, null, 3, true],
+      [2, 'a', 3, false],
+      [2, 'b', 1, false],
+      [2, 'e', 0, false],
+    ]);
+    expect(window.rows[3]).toMatchObject({ preview: '"x"', posInSet: 3, setSize: 3 });
+  });
+
+  it('expands and collapses, keeping row positions consistent', () => {
+    const engine = new DocumentEngine();
+    openText(engine, SOURCE);
+    expect(engine.toggle(1, true)).toBe(7);
+    const rows = engine.window(0, 20).rows;
+    expect(rows.map((r) => r.key ?? r.index)).toEqual([null, 'a', 0, 1, 2, 'b', 'e']);
+    expect(rows[3]).toMatchObject({ preview: '20', level: 3, posInSet: 2, setSize: 3 });
+    expect(engine.window(5, 2).rows.map((r) => r.key)).toEqual(['b', 'e']);
+    expect(engine.toggle(1, false)).toBe(4);
+    // Scalars cannot be expanded.
+    expect(engine.toggle(2, true)).toBe(4);
+  });
+
+  it('locates the node at a caret offset and reveals it in the tree', () => {
+    const engine = new DocumentEngine();
+    openText(engine, SOURCE);
+    const location = engine.locateOffset(SOURCE.indexOf('true'), true);
+    expect(location).toMatchObject({
+      pointer: '/b/c/d',
+      jsonPath: "$['b']['c']['d']",
+      start: SOURCE.indexOf('true'),
+      end: SOURCE.indexOf('true') + 4,
+      keyStart: SOURCE.indexOf('"d"'),
+      row: 4,
+      visibleRows: 6,
+    });
+    expect(location?.path.map((p) => p.label)).toEqual(['', 'b', 'c', 'd']);
+    expect(engine.window(4, 1).rows[0]?.key).toBe('d');
+  });
+
+  it('reports a row of -1 when the node is hidden and not revealed', () => {
+    const engine = new DocumentEngine();
+    openText(engine, SOURCE);
+    expect(engine.locatePointer('/a/2', false)?.row).toBe(-1);
+    expect(engine.locatePointer('/a/2', true)?.row).toBe(4);
+    expect(engine.locatePointer('/missing', true)).toBeNull();
+  });
+
+  it('restores expanded nodes by pointer after the text changes', () => {
+    const engine = new DocumentEngine();
+    openText(engine, SOURCE);
+    engine.toggle(1, true);
+    const summary = openText(engine, SOURCE.replace('10, ', ''));
+    expect(summary.visibleRows).toBe(6);
+  });
+
+  it('returns syntax errors with line and column and no tree', () => {
+    const engine = new DocumentEngine();
+    const summary = engine.open({ type: 'text', text: '{\n  "a": 1,\n  "b"\n}' }, 'auto');
+    expect(summary.ok).toBe(false);
+    expect(summary.diagnostics[0]).toMatchObject({
+      code: 'syntax.expected-colon',
+      line: 4,
+      column: 1,
+    });
+    expect(engine.window(0, 5).rows).toEqual([]);
+    expect(engine.serialize(2, false)).toBeNull();
+  });
+
+  it('serializes with indentation and sorted keys', () => {
+    const engine = new DocumentEngine();
+    openText(engine, '{"b": 1, "a": [1, 2]}');
+    expect(engine.serialize(0, true)).toBe('{"a":[1,2],"b":1}');
+  });
+
+  it('pages through large arrays without building every row', () => {
+    const engine = new DocumentEngine();
+    const text = `[${Array.from({ length: 100_000 }, (_, i) => i).join(',')}]`;
+    const summary = openText(engine, text);
+    expect(summary.visibleRows).toBe(100_001);
+    const window = engine.window(50_000, 3);
+    expect(window.rows.map((r) => r.preview)).toEqual(['49999', '50000', '50001']);
+    expect(engine.locateOffset(text.indexOf(',99999') + 1, true)?.row).toBe(100_000);
+  });
+});
+
+describe('decodeUtf8', () => {
+  it('keeps a byte order mark and flags invalid UTF-8', () => {
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d]).buffer;
+    expect(decodeUtf8(bom)).toEqual({ text: '\ufeff{}', invalidUtf8: false });
+    const bad = new Uint8Array([0x22, 0xff, 0x22]).buffer;
+    expect(decodeUtf8(bad)).toEqual({ text: '"\ufffd"', invalidUtf8: true });
+  });
+});

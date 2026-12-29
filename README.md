@@ -4,9 +4,18 @@ Braceglass is a browser-only, MIT-licensed tool for analyzing and visualizing th
 
 [日本語](./README.ja.md)
 
-## Status
+Open it at <https://lex0xf0c.github.io/Braceglass/>. After the first visit it also works offline.
 
-The project foundation (build, strict Content Security Policy, checks, and GitHub Pages deployment) is in place. Features arrive milestone by milestone; see [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md).
+## What it does
+
+- **Open:** pick a file, drop it on the window, or paste JSON into the editor. JSON, JSON with comments (JSONC), and JSON Lines are recognized and labelled.
+- **Read:** an editor with highlighting, a tree view you can use with the keyboard, and a breadcrumb that shows the JSON Pointer and JSONPath of the selected value, ready to copy. The editor caret and the tree follow each other.
+- **Check:** syntax errors with their line and column, plus interoperability warnings: duplicate keys, integers beyond 2^53, numbers that overflow or lose precision, lone surrogates, noncharacters, byte order marks, comments, and trailing commas.
+- **Summarize:** counts per type, depth, most frequent keys, and the largest subtrees.
+- **Tidy:** format, minify, and sort keys without changing how numbers and strings are written.
+- **Large files:** up to 8 MB everything is editable; up to 48 MB the editor is read-only; up to 128 MB the tree, problems, and statistics still work. See [`docs/performance.md`](./docs/performance.md).
+
+Further features arrive milestone by milestone; see [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md).
 
 ## Development
 
@@ -17,6 +26,7 @@ npm ci
 npm run dev      # http://localhost:3000
 npm run check    # lint, format, types, tests, and policy checks
 npm run build    # static site in dist/
+npm run test:e2e # end-to-end tests (run `npx playwright install chromium` once)
 ```
 
 Contributor and agent rules are in [`AGENTS.md`](./AGENTS.md).

@@ -5,7 +5,26 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+- **Tool:** Claude Code
+- **Refs:** packages/workers/, packages/app/src/, packages/app/package.json, packages/core/src/parse.ts, package.json, package-lock.json, vite.config.ts, scripts/csp-build.test.mjs, scripts/license-exceptions.json, THIRD_PARTY_NOTICES.md, packages/app/public/THIRD_PARTY_NOTICES.md, locales/en.json, locales/ja.json, tests/e2e/, tests/fixtures/, .github/workflows/ci.yml, .prettierignore, docs/adr/0004-reader-architecture.md, docs/adr/0001-technology-stack.md, docs/IMPLEMENTATION_PLAN.md, docs/performance.md, AGENTS.md, README.md, README.ja.md
+
+### Added
+
+- **Open and read (M1):** open a file (picker or drag and drop) or paste into the editor; JSON, JSONC, and JSON Lines are labelled in the status bar.
+- **Editor:** CodeMirror 6 in a ShadowRoot with JSON/JSONC highlighting, inline diagnostics, search, folding, and format / minify / sort keys (source-preserving). Tab does not trap focus.
+- **Tree view:** virtualized WAI-ARIA tree computed in the worker (lazy expansion, windowed rows), keyboard navigation, and two-way sync with the editor caret.
+- **Breadcrumb:** path of the selected value with its JSON Pointer and normalized JSONPath and copy buttons.
+- **Problems and statistics panels:** diagnostics with line, column, and pointer (click to jump), and document statistics with the most frequent keys and largest subtrees.
+- **Document worker** (`packages/workers`): parsing, statistics, tree windows, locations, and formatting off the main thread, with request timeouts and cancellation.
+- **Size tiers:** editable up to 8 MiB, read-only editor up to 48 MiB, tree only up to 128 MiB, refused above (measured in `docs/performance.md`).
+- **Offline support:** generated service worker copied from XMLens.
+- **E2E tests:** Playwright + axe (Chromium) for the workbench, both languages, tiers, offline, and performance budgets; CI job `e2e`. Dev dependencies `@playwright/test` (Apache-2.0), `@axe-core/playwright` and `axe-core` (MPL-2.0, maintainer-approved dev-only exceptions).
+- **ADR-0004** (reader architecture) and `docs/performance.md`.
+
+### Changed
+
+- **Parser speed and memory:** number checks no longer use regular expressions or a conversion for plain decimals, and the index is copied into exact-size arrays after parsing (about half the parse time and less retained memory on coordinate-heavy data).
+- **Runtime dependencies:** CodeMirror 6 packages at the versions XMLens ships (all MIT); third-party notices regenerated.
 
 ## [DEV-0003] - 2026-12-29
 

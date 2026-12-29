@@ -4,9 +4,18 @@ Braceglass は、JSON 文書の構造を解析し可視化する、ブラウザ�
 
 [English](./README.md)
 
-## 現状
+<https://lex0xf0c.github.io/Braceglass/> で使えます。一度開いたあとはオフラインでも動きます。
 
-土台(ビルド、厳格な Content Security Policy、各種の検査、GitHub Pages への配備)ができた段階です。機能はマイルストーンごとに追加します。[`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md) を参照してください。
+## できること
+
+- **開く:** ファイルを選ぶ、ウィンドウにドロップする、エディタに貼り付ける。JSON、コメント付き JSON(JSONC)、JSON Lines を判別して表示します。
+- **読む:** 色分けされたエディタ、キーボードで操作できるツリー、選択中の値の JSON Pointer と JSONPath を示すパンくず(コピー可)。エディタのカーソルとツリーは連動します。
+- **検査する:** 構文エラーを行と列つきで示し、相互運用上の問題も警告します。重複キー、2^53 を超える整数、桁あふれや精度落ちする数値、対のないサロゲート、非文字、バイト順マーク、コメント、末尾のカンマです。
+- **まとめる:** 型ごとの件数、深さ、よく使われるキー、大きな部分木。
+- **整える:** 数値や文字列の書き方を変えずに、整形、圧縮、キーの並べ替えができます。
+- **大きなファイル:** 8 MB まではすべて編集でき、48 MB まではエディタが読み取り専用、128 MB まではツリー・問題・統計が使えます。[`docs/performance.md`](./docs/performance.md) を参照してください。
+
+ほかの機能はマイルストーンごとに追加します。[`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md) を参照してください。
 
 ## 開発
 
@@ -17,6 +26,7 @@ npm ci
 npm run dev      # http://localhost:3000
 npm run check    # lint、整形、型、テスト、方針の検査
 npm run build    # dist/ に静的サイトを出力
+npm run test:e2e # E2E テスト(初回に `npx playwright install chromium` を実行)
 ```
 
 開発者と AI エージェント向けの規則は [`AGENTS.md`](./AGENTS.md) にあります。

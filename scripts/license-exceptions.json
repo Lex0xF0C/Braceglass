@@ -96,5 +96,19 @@
     "license": "MPL-2.0",
     "reason": "maintainer-approved build-time devDependency only (transitive dependency of vite 8 for CSS processing, unmodified, never bundled into dist/)",
     "reviewed-by": "maintainer"
+  },
+  {
+    "name": "@axe-core/playwright",
+    "versionRange": "~4.14.1",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved devDependency only (Playwright E2E a11y runner, unmodified, never bundled into dist/ or Pages); approved 2026-12-29",
+    "reviewed-by": "maintainer"
+  },
+  {
+    "name": "axe-core",
+    "versionRange": "~4.14.1",
+    "license": "MPL-2.0",
+    "reason": "maintainer-approved devDependency only (Playwright E2E a11y engine, unmodified, never bundled into dist/ or Pages); approved 2026-12-29",
+    "reviewed-by": "maintainer"
   }
 ]

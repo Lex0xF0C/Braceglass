@@ -744,20 +744,25 @@ class Parser {
     }
     const intEnd = i;
     let isInteger = true;
+    let fracStart = i;
+    let fracEnd = i;
+    let hasExponent = false;
     if (src.charCodeAt(i) === C_DOT) {
       isInteger = false;
       i += 1;
-      const fracStart = i;
+      fracStart = i;
       while (i < this.len && src.charCodeAt(i) >= C_0 && src.charCodeAt(i) <= C_9) {
         i += 1;
       }
       if (i === fracStart) {
         this.failNumber(begin, i);
       }
+      fracEnd = i;
     }
     const e = src.charCodeAt(i);
     if (e === C_LOWER_E || e === C_UPPER_E) {
       isInteger = false;
+      hasExponent = true;
       i += 1;
       const sign = src.charCodeAt(i);
       if (sign === C_PLUS || sign === C_MINUS) {
@@ -779,19 +784,41 @@ class Parser {
       }
       return i;
     }
-    const raw = src.slice(begin, i);
-    const value = Number(raw);
-    const mantissa = raw
-      .replace(/^-/, '')
-      .replace(/[eE].*$/, '')
-      .replace('.', '');
-    const significant = mantissa.replace(/^0+/, '').replace(/0+$/, '');
-    if (!Number.isFinite(value)) {
-      this.warn('strict.number-overflow', range, { value: raw });
-    } else if (value === 0 && significant.length > 0) {
-      this.warn('strict.number-underflow', range, { value: raw });
-    } else if (significant.length > 17) {
-      this.warn('strict.precision-loss', range, { value: raw });
+    // Significant digits of the mantissa, without leading and trailing zeros. Counted on the
+    // character codes: numbers are the hottest path in coordinate-heavy documents.
+    let firstNonZero = -1;
+    let lastNonZero = -1;
+    for (let k = intStart; k < fracEnd; k += 1) {
+      const code = src.charCodeAt(k);
+      if (code > C_0 && code <= C_9) {
+        if (firstNonZero < 0) {
+          firstNonZero = k;
+        }
+        lastNonZero = k;
+      }
+    }
+    let significant = 0;
+    if (firstNonZero >= 0) {
+      significant = lastNonZero - firstNonZero + 1;
+      if (firstNonZero < intEnd && lastNonZero >= fracStart) {
+        significant -= 1; // the decimal point
+      }
+    }
+    // Without an exponent, overflow or underflow needs hundreds of digits; skip the conversion.
+    if (hasExponent || fracEnd - intStart > 300) {
+      const raw = src.slice(begin, i);
+      const value = Number(raw);
+      if (!Number.isFinite(value)) {
+        this.warn('strict.number-overflow', range, { value: raw });
+        return i;
+      }
+      if (value === 0 && significant > 0) {
+        this.warn('strict.number-underflow', range, { value: raw });
+        return i;
+      }
+    }
+    if (significant > 17) {
+      this.warn('strict.precision-loss', range, { value: src.slice(begin, i) });
     }
     return i;
   }
@@ -826,19 +853,25 @@ class Parser {
       }
     }
     const n = this.count;
+    // Copy into exact-size arrays when growth left a lot of slack, so the index retains only what
+    // it uses (the worker keeps it for the life of the document).
+    const fit = <T extends Uint8Array | Uint32Array | Int32Array>(array: T, length: number): T =>
+      (array.length > length + (length >> 3) + 1024
+        ? array.slice(0, length)
+        : array.subarray(0, length)) as T;
     return {
       count: n,
       root,
       synthetic,
-      kind: this.kind.subarray(0, n),
-      start: this.start.subarray(0, n),
-      end: this.end.subarray(0, n),
-      keyStart: this.keyStart.subarray(0, n),
-      keyEnd: this.keyEnd.subarray(0, n),
-      parent: this.parent.subarray(0, n),
-      childStart: this.childStart.subarray(0, n),
-      childCount: this.childCount.subarray(0, n),
-      children: this.children.subarray(0, this.childrenLength),
+      kind: fit(this.kind, n),
+      start: fit(this.start, n),
+      end: fit(this.end, n),
+      keyStart: fit(this.keyStart, n),
+      keyEnd: fit(this.keyEnd, n),
+      parent: fit(this.parent, n),
+      childStart: fit(this.childStart, n),
+      childCount: fit(this.childCount, n),
+      children: fit(this.children, this.childrenLength),
     };
   }
 }

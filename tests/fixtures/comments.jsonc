@@ -1,0 +1,5 @@
+// Editor settings
+{
+  "tabSize": 2, /* spaces */
+  "rulers": [80, 100,],
+}
