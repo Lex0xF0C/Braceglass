@@ -6,6 +6,7 @@ import {
   type LocaleCode,
   type MessageParams,
   type ShapeSummary,
+  type TableCandidate,
 } from '@braceglass/core';
 import {
   DocumentClient,
@@ -22,6 +23,7 @@ import {
   type QueryHit,
   type QueryOutcome,
   type SchemaFileInput,
+  type TableOutcome,
   type ValidationOutcome,
   type TreeRow,
 } from '@braceglass/workers';
@@ -45,6 +47,7 @@ import { QueryPanel } from './panels/QueryPanel';
 import { SchemaPanel, type SchemaSettings } from './panels/SchemaPanel';
 import { ShapePanel } from './panels/ShapePanel';
 import { StatsPanel } from './panels/StatsPanel';
+import { TablePanel, type CsvSettings } from './panels/TablePanel';
 import { TreeView } from './tree/TreeView';
 
 export interface AppProps {
@@ -64,13 +67,25 @@ interface Notice {
   readonly params?: MessageParams;
 }
 
-type BottomTab = 'problems' | 'stats' | 'shape' | 'query' | 'schema' | 'diff';
-const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape', 'query', 'schema', 'diff'];
+type BottomTab = 'problems' | 'stats' | 'shape' | 'table' | 'query' | 'schema' | 'diff';
+const BOTTOM_TABS: readonly BottomTab[] = [
+  'problems',
+  'stats',
+  'shape',
+  'table',
+  'query',
+  'schema',
+  'diff',
+];
 
 /** Query results listed (and marked in the editor) at most. */
 const MAX_QUERY_HITS = 1000;
 /** Validation issues listed at most. */
 const MAX_SCHEMA_ISSUES = 1000;
+/** Rows per page of the table view. */
+const TABLE_PAGE_SIZE = 100;
+/** Columns shown at most in the table view (the CSV has all of them). */
+const MAX_TABLE_COLUMNS = 100;
 /** Changes listed at most (the JSON Patch export has all of them). */
 const MAX_DIFF_CHANGES = 1000;
 /** Largest schema file accepted. */
@@ -132,6 +147,19 @@ export function App({ initialLocale }: AppProps) {
   const [arrayKey, setArrayKey] = useState('');
   /** `undefined` while comparing. */
   const [diffOutcome, setDiffOutcome] = useState<DiffOutcome | null | undefined>(null);
+  /** Arrays that can be shown as a table, found for `summary`; `data` is undefined meanwhile. */
+  const [tableCandidates, setTableCandidates] = useState<{
+    readonly summary: OpenSummary;
+    readonly data: readonly TableCandidate[] | null | undefined;
+  } | null>(null);
+  /** `undefined` while a page loads. */
+  const [tableOutcome, setTableOutcome] = useState<TableOutcome | null | undefined>(null);
+  /** Array shown in the table, kept across parses. */
+  const tablePointer = useRef<string | null>(null);
+  const [csvSettings, setCsvSettings] = useState<CsvSettings>({
+    protectFormulas: true,
+    byteOrderMark: true,
+  });
   /** Compare again after each parse once the user has compared. */
   const recompare = useRef(false);
   const diffRef = useRef({ other: diffOther, arrayKey });
@@ -217,6 +245,31 @@ export function App({ initialLocale }: AppProps) {
       });
   }, [bottomTab, doc.summary]);
 
+  // Find arrays for the table when its tab is shown, once per parsed document.
+  useEffect(() => {
+    const current = doc.summary;
+    if (bottomTab !== 'table' || !current?.ok || tableCandidates?.summary === current) {
+      return;
+    }
+    setTableCandidates({ summary: current, data: undefined });
+    client()
+      .tableCandidates()
+      .then((data) => {
+        if (docRef.current.summary !== current) {
+          return;
+        }
+        setTableCandidates({ summary: current, data });
+        const pointer = tablePointer.current ?? data?.[0]?.pointer;
+        if (pointer !== undefined) {
+          showTable(pointer, 0, data?.[0]?.pointer ?? null);
+        }
+      })
+      .catch((error: unknown) => {
+        setTableCandidates(null);
+        reportFailure(error);
+      });
+  }, [bottomTab, doc.summary]);
+
   // Validate again after a new parse, when the user has validated before.
   useEffect(() => {
     if (revalidate.current && doc.summary?.ok && schemaRef.current.files.length > 0) {
@@ -286,6 +339,7 @@ export function App({ initialLocale }: AppProps) {
     setQueryOutcome(null);
     setValidation(null);
     setDiffOutcome(null);
+    setTableOutcome(null);
     setDoc((previous) => ({ ...previous, summary }));
     docRef.current = { ...docRef.current, summary };
     applyEditorDiagnostics(summary);
@@ -627,6 +681,49 @@ export function App({ initialLocale }: AppProps) {
       .catch(reportFailure);
   }
 
+  /** Shows a page of the table; when the array is gone, falls back to `fallback`. */
+  function showTable(pointer: string, offset: number, fallback: string | null = null) {
+    const current = docRef.current.summary;
+    if (!current?.ok) {
+      return;
+    }
+    setTableOutcome(undefined);
+    client()
+      .table({ pointer, offset, limit: TABLE_PAGE_SIZE, maxColumns: MAX_TABLE_COLUMNS })
+      .then((outcome) => {
+        if (docRef.current.summary !== current) {
+          return;
+        }
+        if (!outcome.ok && fallback !== null && fallback !== pointer) {
+          showTable(fallback, 0);
+          return;
+        }
+        tablePointer.current = outcome.ok ? outcome.pointer : tablePointer.current;
+        setTableOutcome(outcome);
+      })
+      .catch((error: unknown) => {
+        setTableOutcome(null);
+        reportFailure(error);
+      });
+  }
+
+  function exportCsv() {
+    const pointer = tablePointer.current;
+    if (pointer === null) {
+      return;
+    }
+    client()
+      .tableCsv({ pointer, ...csvSettings, valueHeader: t('table.valueColumn') })
+      .then((text) => {
+        if (text !== null) {
+          const name = `${baseName(docRef.current.name, 'document')}.csv`;
+          downloadText(name, text, 'text/csv');
+          setNotice({ kind: 'info', key: 'notice.csvSaved', params: { name } });
+        }
+      })
+      .catch(reportFailure);
+  }
+
   function pickChange(change: LocatedChange) {
     revealPointer(change.anchor);
   }
@@ -920,6 +1017,27 @@ export function App({ initialLocale }: AppProps) {
                 }}
                 onValidate={runValidation}
                 onPick={pickIssue}
+              />
+            ) : bottomTab === 'table' ? (
+              <TablePanel
+                candidates={
+                  summary?.ok
+                    ? tableCandidates?.summary === summary
+                      ? tableCandidates.data
+                      : undefined
+                    : null
+                }
+                outcome={summary?.ok ? tableOutcome : null}
+                pageSize={TABLE_PAGE_SIZE}
+                csv={csvSettings}
+                selection={location?.pointer ?? null}
+                t={t}
+                tCount={tCount}
+                formatNumber={formatNumber}
+                onShow={(pointer, offset) => showTable(pointer, offset)}
+                onCsv={setCsvSettings}
+                onExport={exportCsv}
+                onPick={revealPointer}
               />
             ) : bottomTab === 'diff' ? (
               <DiffPanel

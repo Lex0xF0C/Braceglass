@@ -823,3 +823,60 @@ code {
   color: var(--text-secondary);
   font-size: 12px;
 }
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.table-toolbar select {
+  max-width: 50ch;
+}
+
+.table-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+.table-status,
+.table-line {
+  margin: 0;
+}
+
+.table-line {
+  padding: 0 8px 4px;
+  color: var(--text-secondary);
+}
+
+.table-status.is-error {
+  color: var(--text-error);
+}
+
+.table-grid {
+  margin: 0 8px 8px;
+  font-size: 12px;
+}
+
+.table-grid caption {
+  font-size: 13px;
+}
+
+.table-grid td {
+  max-width: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-grid td.value-string,
+.table-grid td.value-number,
+.table-grid td.value-literal {
+  font-family: var(--font-mono);
+}

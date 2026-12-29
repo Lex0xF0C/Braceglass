@@ -233,3 +233,45 @@ describe('DocumentEngine.diff', () => {
     ).toMatchObject({ ok: false, reason: 'right-syntax', line: 2, column: 8 });
   });
 });
+
+describe('DocumentEngine.table', () => {
+  it('pages through an array of objects and exports it as CSV', () => {
+    const engine = new DocumentEngine();
+    openText(engine, '{"list": [{"a": 1, "b": "x"}, {"a": 2, "c": [1, 2]}, 3]}');
+    expect(engine.tableCandidates()).toEqual([{ pointer: '/list', items: 3, objectItems: 2 }]);
+    const outcome = engine.table({ pointer: '/list/1/a', offset: 1, limit: 5, maxColumns: 2 });
+    expect(outcome).toMatchObject({
+      ok: true,
+      pointer: '/list',
+      items: 3,
+      columns: [
+        { key: 'a', count: 2 },
+        { key: 'b', count: 1 },
+      ],
+      otherColumns: 1,
+      valueColumn: true,
+      offset: 1,
+    });
+    if (!outcome.ok) {
+      return;
+    }
+    expect(outcome.rows.map((row) => [row.index, row.pointer])).toEqual([
+      [1, '/list/1'],
+      [2, '/list/2'],
+    ]);
+    expect(outcome.rows[0]?.cells).toEqual([{ kind: 3, text: '2', childCount: 0 }, null]);
+    expect(outcome.rows[1]?.value).toEqual({ kind: 3, text: '3', childCount: 0 });
+    expect(
+      engine.tableCsv({
+        pointer: '/list',
+        protectFormulas: true,
+        byteOrderMark: false,
+        valueHeader: '(value)',
+      }),
+    ).toBe('a,b,c,(value)\r\n1,x,,\r\n2,,"[1,2]",\r\n,,,3\r\n');
+    expect(engine.table({ pointer: '', offset: 0, limit: 5, maxColumns: 5 })).toEqual({
+      ok: false,
+      reason: 'no-array',
+    });
+  });
+});

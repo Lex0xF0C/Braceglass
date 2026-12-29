@@ -13,6 +13,7 @@ Open it at <https://lex0xf0c.github.io/Braceglass/>. After the first visit it al
 - **Check:** syntax errors with their line and column, plus interoperability warnings: duplicate keys, integers beyond 2^53, numbers that overflow or lose precision, lone surrogates, noncharacters, byte order marks, comments, and trailing commas.
 - **Summarize:** counts per type, depth, most frequent keys, and the largest subtrees.
 - **Shape:** for the items of every array, how often each member name occurs and which types its values have, grouped by path pattern (for example `$['features'][*]`).
+- **Table:** show an array of objects as a table, one row per item, and save it as CSV.
 - **Query:** JSONPath (RFC 9535) with filters and the standard functions; results are marked in the editor and listed with their paths. All 753 tests of the JSONPath Compliance Test Suite pass ([`docs/conformance.md`](./docs/conformance.md)).
 - **Validate:** JSON Schema drafts 2020-12, 2019-09, draft-07, and draft-04 against schema files you load. References are resolved only among those files; nothing is downloaded. Click a problem to jump to the value. Results of the official JSON-Schema-Test-Suite are in [`docs/conformance.md`](./docs/conformance.md).
 - **Compare:** open a second document and see what was added, removed, changed, or moved, by JSON Pointer. Array items can be matched by a member such as `id`. Save the changes as a JSON Patch (RFC 6902).

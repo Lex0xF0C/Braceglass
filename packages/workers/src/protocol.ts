@@ -14,6 +14,8 @@ import type {
   JsonStats,
   NodeKind,
   ShapeSummary,
+  TableCandidate,
+  TableColumn,
 } from '@braceglass/core';
 import type { SchemaDraft } from '@braceglass/schema';
 
@@ -268,6 +270,54 @@ export type DiffOutcome =
       readonly params: Readonly<Record<string, string | number>>;
     };
 
+export interface TableRequestOptions {
+  /** Pointer of the array, or of a node inside it (the nearest enclosing array is shown). */
+  readonly pointer: string;
+  readonly offset: number;
+  readonly limit: number;
+  readonly maxColumns: number;
+}
+
+export interface TableCellView {
+  readonly kind: NodeKind;
+  /** Decoded string or raw scalar text (shortened); empty for containers. */
+  readonly text: string;
+  readonly childCount: number;
+}
+
+export interface TableRowView {
+  /** Position of the item in the array. */
+  readonly index: number;
+  readonly pointer: string;
+  /** One entry per listed column; null when the item has no such member. */
+  readonly cells: readonly (TableCellView | null)[];
+  /** The item itself when it is not an object (value column). */
+  readonly value: TableCellView | null;
+}
+
+export type TableOutcome =
+  | {
+      readonly ok: true;
+      readonly pointer: string;
+      readonly items: number;
+      readonly objectItems: number;
+      readonly columns: readonly TableColumn[];
+      /** Columns left out of `columns` (all are in the CSV). */
+      readonly otherColumns: number;
+      readonly valueColumn: boolean;
+      readonly offset: number;
+      readonly rows: readonly TableRowView[];
+    }
+  | { readonly ok: false; readonly reason: 'no-document' | 'no-array' };
+
+export interface TableCsvOptions {
+  readonly pointer: string;
+  readonly protectFormulas: boolean;
+  readonly byteOrderMark: boolean;
+  /** Header of the value column. */
+  readonly valueHeader: string;
+}
+
 export type WorkerRequest =
   | { readonly op: 'open'; readonly input: DocumentInput; readonly hint: FormatHint }
   | { readonly op: 'window'; readonly start: number; readonly count: number }
@@ -280,7 +330,10 @@ export type WorkerRequest =
   | { readonly op: 'query'; readonly text: string; readonly maxHits: number }
   | { readonly op: 'validate'; readonly options: ValidateRequestOptions }
   | { readonly op: 'diff'; readonly options: DiffRequestOptions }
-  | { readonly op: 'diffPatch' };
+  | { readonly op: 'diffPatch' }
+  | { readonly op: 'tableCandidates' }
+  | { readonly op: 'table'; readonly options: TableRequestOptions }
+  | { readonly op: 'tableCsv'; readonly options: TableCsvOptions };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
@@ -292,7 +345,10 @@ export type WorkerResult =
   | { readonly op: 'query'; readonly outcome: QueryOutcome }
   | { readonly op: 'validate'; readonly outcome: ValidationOutcome }
   | { readonly op: 'diff'; readonly outcome: DiffOutcome }
-  | { readonly op: 'diffPatch'; readonly text: string | null };
+  | { readonly op: 'diffPatch'; readonly text: string | null }
+  | { readonly op: 'tableCandidates'; readonly candidates: readonly TableCandidate[] | null }
+  | { readonly op: 'table'; readonly outcome: TableOutcome }
+  | { readonly op: 'tableCsv'; readonly text: string | null };
 
 export interface WorkerEnvelope {
   readonly requestId: number;

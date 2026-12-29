@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Download, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import enCatalog from '../../locales/en.json' with { type: 'json' };
 import jaCatalog from '../../locales/ja.json' with { type: 'json' };
@@ -71,4 +72,11 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
 /** The editor's text, read from CodeMirror's DOM lines (only the rendered part for big files). */
 export function editorContent(page: Page) {
   return page.getByTestId('editor').locator('.cm-content');
+}
+
+/** Text of a downloaded file, decoded as UTF-8 (a byte order mark is kept). */
+export async function downloadedText(download: Download): Promise<string> {
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+    await readFile(await download.path()),
+  );
 }
