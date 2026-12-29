@@ -55,17 +55,17 @@ GitHub Pages constraints:
 
 ## Dependencies
 
-| Library                                  | License    | Role                                         | Decision                                                  |
-| ---------------------------------------- | ---------- | -------------------------------------------- | --------------------------------------------------------- |
-| preact (+ @preact/signals)               | MIT        | UI                                           | Adopted (same version as XMLens)                          |
-| CodeMirror 6 incl. @codemirror/lang-json | MIT        | Editor                                       | Adopted (M1)                                              |
-| jsonc-parser                             | MIT        | Tolerant parsing with positions and comments | P0; duplicate keys and big integers detected in a visitor |
-| @humanwhocodes/momoa                     | Apache-2.0 | AST with positions                           | Fallback                                                  |
-| @cfworker/json-schema                    | MIT        | JSON Schema validation (draft-04 to 2020-12) | First choice: no eval, no runtime dependencies            |
-| @hyperjump/json-schema                   | MIT        | Validation and linting                       | Runner-up (10 runtime dependencies)                       |
-| ajv                                      | MIT        | Validation                                   | Excluded: `new Function` conflicts with the CSP           |
-| json-p3                                  | MIT        | JSONPath (RFC 9535), Pointer, Patch          | Candidate: no runtime dependencies                        |
-| jsondiffpatch                            | MIT        | Structural diff                              | Optional; try a pointer-based diff first                  |
+| Library                                  | License               | Role                                                   | Decision                                        |
+| ---------------------------------------- | --------------------- | ------------------------------------------------------ | ----------------------------------------------- |
+| preact (+ @preact/signals)               | MIT                   | UI                                                     | Adopted (same version as XMLens)                |
+| CodeMirror 6 incl. @codemirror/lang-json | MIT                   | Editor                                                 | Adopted (M1)                                    |
+| Own parser (`packages/core`, ADR-0003)   | MIT (this repository) | Parsing with offsets, JSONC, JSON Lines, strict checks | Adopted in M1 instead of jsonc-parser           |
+| jsonc-parser, @humanwhocodes/momoa       | MIT, Apache-2.0       | Tolerant parsing / AST with positions                  | Not used (ADR-0003)                             |
+| @cfworker/json-schema                    | MIT                   | JSON Schema validation (draft-04 to 2020-12)           | First choice: no eval, no runtime dependencies  |
+| @hyperjump/json-schema                   | MIT                   | Validation and linting                                 | Runner-up (10 runtime dependencies)             |
+| ajv                                      | MIT                   | Validation                                             | Excluded: `new Function` conflicts with the CSP |
+| json-p3                                  | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Candidate: no runtime dependencies              |
+| jsondiffpatch                            | MIT                   | Structural diff                                        | Optional; try a pointer-based diff first        |
 
 Published versions and gzipped sizes are checked with `npm view` and a trial build before each dependency is added; anything above 100 KB gzipped is held for review.
 
