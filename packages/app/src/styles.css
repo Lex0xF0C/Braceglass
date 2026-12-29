@@ -339,6 +339,7 @@ code {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border-color);
   background: var(--bg-chrome);
 }
@@ -766,4 +767,59 @@ code {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.diff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.diff-key {
+  width: 18ch;
+  font-family: var(--font-mono);
+}
+
+.diff-status,
+.diff-line {
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.diff-line {
+  color: var(--text-secondary);
+}
+
+.diff-status.is-error {
+  color: var(--text-error);
+}
+
+.diff-table {
+  margin: 4px 8px 8px;
+}
+
+.diff-table td {
+  vertical-align: top;
+}
+
+.diff-path code,
+.diff-value {
+  display: block;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-value {
+  font-family: var(--font-mono);
+}
+
+.diff-where {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
 }

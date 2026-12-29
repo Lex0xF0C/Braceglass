@@ -6,6 +6,8 @@
 
 import type { FormatHint, ShapeSummary } from '@braceglass/core';
 import type {
+  DiffOutcome,
+  DiffRequestOptions,
   DocumentInput,
   NodeLocation,
   OpenSummary,
@@ -203,6 +205,24 @@ export class DocumentClient {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.outcome;
+  }
+
+  /** Compares the open document with another one. */
+  async diff(options: DiffRequestOptions): Promise<DiffOutcome> {
+    const result = await this.send({ op: 'diff', options }, this.openTimeoutMs);
+    if (result.op !== 'diff') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
+  }
+
+  /** JSON Patch (RFC 6902) of the last comparison, or `null` when there is none. */
+  async diffPatch(): Promise<string | null> {
+    const result = await this.send({ op: 'diffPatch' }, this.openTimeoutMs);
+    if (result.op !== 'diffPatch') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.text;
   }
 
   dispose(): void {

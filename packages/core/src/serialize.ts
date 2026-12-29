@@ -57,6 +57,14 @@ function orderedChildren(
   return order;
 }
 
+/**
+ * Writes one node (and its subtree) minified, copying strings, numbers, and keys from the source.
+ * Used for JSON Patch values.
+ */
+export function serializeNode(index: JsonIndex, source: string, id: number): string {
+  return writeValue(index, source, id, 0, false);
+}
+
 function writeValue(
   index: JsonIndex,
   source: string,

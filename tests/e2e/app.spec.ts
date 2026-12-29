@@ -230,6 +230,62 @@ test.describe('Open and read (M1)', () => {
     await expect(panel.getByRole('status')).toContainText('defs.schema.json');
   });
 
+  test('compares with another document and saves a JSON Patch', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'people.json');
+    await page.getByRole('tab', { name: t('en', 'panel.diff') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'diff.hint'));
+    await page.getByTestId('diff-input').setInputFiles(fixture('people-v2.json'));
+    // By position: every member of the first two items differs, and one item is added.
+    await expect(panel.getByRole('status')).toHaveText(
+      `${t('en', 'diff.changes', { count: 7 })} ${t('en', 'diff.counts', {
+        added: 1,
+        removed: 0,
+        changed: 6,
+        moved: 0,
+      })}`,
+    );
+    const key = panel.getByLabel(t('en', 'diff.arrayKey'));
+    await key.fill('name');
+    await key.press('Enter');
+    await expect(panel.getByRole('status')).toHaveText(
+      `${t('en', 'diff.changes', { count: 4 })} ${t('en', 'diff.counts', {
+        added: 1,
+        removed: 0,
+        changed: 2,
+        moved: 1,
+      })}`,
+    );
+    await expect(
+      panel.getByText(t('en', 'diff.keyedArrays', { count: 1, key: 'name' })),
+    ).toBeVisible();
+    const table = panel.getByRole('table', {
+      name: t('en', 'diff.tableCaption', { name: 'people-v2.json' }),
+    });
+    await expect(table.getByRole('row')).toHaveCount(5);
+    // The change is shown at its new place; choosing it reveals the value in this document.
+    await table.getByRole('button', { name: '/people/0/age' }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/people/1/age');
+    await expectNoAxeViolations(page);
+
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'diff.export') }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('people.patch.json');
+    const stream = await file.createReadStream();
+    let text = '';
+    for await (const chunk of stream) {
+      text += String(chunk);
+    }
+    const patch = JSON.parse(text) as { op: string; path: string; from?: string }[];
+    expect(patch.map((op) => op.op)).toEqual(['move', 'add', 'replace', 'replace']);
+    expect(patch[0]).toEqual({ op: 'move', from: '/people/1', path: '/people/0' });
+    await expect(page.getByRole('status').first()).toHaveText(
+      t('en', 'notice.patchSaved', { name: 'people.patch.json' }),
+    );
+  });
+
   test('works in Japanese', async ({ page }) => {
     await openApp(page, 'ja');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');

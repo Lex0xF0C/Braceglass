@@ -195,3 +195,41 @@ describe('decodeUtf8', () => {
     }
   });
 });
+
+describe('DocumentEngine.diff', () => {
+  it('compares the open document with another one and exports a JSON Patch', () => {
+    const engine = new DocumentEngine();
+    openText(engine, '{"a": [10, 20], "b": 1}');
+    const outcome = engine.diff({
+      text: '{\n  "a": [10],\n  "c": {"d": 2}\n}',
+      hint: 'auto',
+      arrayKey: '',
+      maxChanges: 10,
+    });
+    expect(outcome).toMatchObject({ ok: true, total: 3, counts: { added: 1, removed: 2 } });
+    if (!outcome.ok) {
+      return;
+    }
+    expect(outcome.changes.map((c) => [c.kind, c.path, c.anchor])).toEqual([
+      ['removed', '/b', '/b'],
+      ['added', '/c', ''],
+      ['removed', '/a/1', '/a/1'],
+    ]);
+    expect(outcome.changes[1]?.right).toMatchObject({ pointer: '/c', childCount: 1, line: 3 });
+    expect(outcome.changes[0]?.left).toMatchObject({ preview: '1', line: 1, column: 17 });
+    expect(engine.diffPatch()).toBe(
+      '[\n  {"op":"remove","path":"/b"},\n  {"op":"add","path":"/c","value":{"d":2}},\n  {"op":"remove","path":"/a/1"}\n]\n',
+    );
+    // A new parse drops the comparison.
+    openText(engine, '{}');
+    expect(engine.diffPatch()).toBeNull();
+  });
+
+  it('reports a syntax error in the compared document', () => {
+    const engine = new DocumentEngine();
+    openText(engine, '{}');
+    expect(
+      engine.diff({ text: '{\n  "a": }', hint: 'json', arrayKey: '', maxChanges: 10 }),
+    ).toMatchObject({ ok: false, reason: 'right-syntax', line: 2, column: 8 });
+  });
+});

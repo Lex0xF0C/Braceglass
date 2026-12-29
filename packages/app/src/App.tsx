@@ -9,8 +9,11 @@ import {
 } from '@braceglass/core';
 import {
   DocumentClient,
+  MAX_DIFF_LENGTH,
   MAX_VALIDATE_LENGTH,
   WorkerRequestError,
+  type DiffOutcome,
+  type LocatedChange,
   type LocatedIssue,
   type LocatedDiagnostic,
   type NodeLocation,
@@ -32,9 +35,11 @@ import {
   TIER_LIMITS,
   type SizeTier,
 } from './document';
+import { baseName, downloadText } from './download';
 import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
 import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
+import { DiffPanel } from './panels/DiffPanel';
 import { ProblemsPanel } from './panels/ProblemsPanel';
 import { QueryPanel } from './panels/QueryPanel';
 import { SchemaPanel, type SchemaSettings } from './panels/SchemaPanel';
@@ -59,13 +64,15 @@ interface Notice {
   readonly params?: MessageParams;
 }
 
-type BottomTab = 'problems' | 'stats' | 'shape' | 'query' | 'schema';
-const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape', 'query', 'schema'];
+type BottomTab = 'problems' | 'stats' | 'shape' | 'query' | 'schema' | 'diff';
+const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape', 'query', 'schema', 'diff'];
 
 /** Query results listed (and marked in the editor) at most. */
 const MAX_QUERY_HITS = 1000;
 /** Validation issues listed at most. */
 const MAX_SCHEMA_ISSUES = 1000;
+/** Changes listed at most (the JSON Patch export has all of them). */
+const MAX_DIFF_CHANGES = 1000;
 /** Largest schema file accepted. */
 const MAX_SCHEMA_FILE = 8 * 1024 * 1024;
 
@@ -116,6 +123,19 @@ export function App({ initialLocale }: AppProps) {
   const revalidate = useRef(false);
   const schemaRef = useRef({ files: schemaFiles, settings: schemaSettings });
   schemaRef.current = { files: schemaFiles, settings: schemaSettings };
+  /** Document to compare with (the right side of the diff). */
+  const [diffOther, setDiffOther] = useState<{
+    readonly name: string;
+    readonly text: string;
+    readonly hint: FormatHint;
+  } | null>(null);
+  const [arrayKey, setArrayKey] = useState('');
+  /** `undefined` while comparing. */
+  const [diffOutcome, setDiffOutcome] = useState<DiffOutcome | null | undefined>(null);
+  /** Compare again after each parse once the user has compared. */
+  const recompare = useRef(false);
+  const diffRef = useRef({ other: diffOther, arrayKey });
+  diffRef.current = { other: diffOther, arrayKey };
 
   const aboutRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -204,6 +224,13 @@ export function App({ initialLocale }: AppProps) {
     }
   }, [doc.summary]);
 
+  // Compare again after a new parse, when the user has compared before.
+  useEffect(() => {
+    if (recompare.current && doc.summary?.ok && diffRef.current.other) {
+      runDiff();
+    }
+  }, [doc.summary]);
+
   // Mark query results in the editor.
   useEffect(() => {
     const editor = editorRef.current;
@@ -258,6 +285,7 @@ export function App({ initialLocale }: AppProps) {
     // Query results refer to the previous parse.
     setQueryOutcome(null);
     setValidation(null);
+    setDiffOutcome(null);
     setDoc((previous) => ({ ...previous, summary }));
     docRef.current = { ...docRef.current, summary };
     applyEditorDiagnostics(summary);
@@ -537,6 +565,70 @@ export function App({ initialLocale }: AppProps) {
     setSchemaFiles([]);
     setSchemaSettings((previous) => ({ ...previous, main: 0 }));
     setValidation(null);
+  }
+
+  function runDiff() {
+    const current = docRef.current.summary;
+    const { other, arrayKey: key } = diffRef.current;
+    if (!current?.ok || !other) {
+      return;
+    }
+    recompare.current = true;
+    setDiffOutcome(undefined);
+    client()
+      .diff({
+        text: other.text,
+        hint: other.hint,
+        arrayKey: key.trim(),
+        maxChanges: MAX_DIFF_CHANGES,
+      })
+      .then((outcome) => {
+        if (docRef.current.summary === current) {
+          setDiffOutcome(outcome);
+        }
+      })
+      .catch((error: unknown) => {
+        setDiffOutcome(null);
+        reportFailure(error);
+      });
+  }
+
+  async function loadDiffDocument(file: File) {
+    if (file.size > MAX_DIFF_LENGTH) {
+      setNotice({
+        kind: 'error',
+        key: 'notice.diffTooLarge',
+        params: { name: file.name, limit: formatSize(MAX_DIFF_LENGTH) },
+      });
+      return;
+    }
+    try {
+      const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await file.arrayBuffer());
+      const other = { name: file.name, text, hint: formatHintForFileName(file.name) };
+      diffRef.current = { ...diffRef.current, other };
+      setDiffOther(other);
+      setDiffOutcome(null);
+      runDiff();
+    } catch {
+      setNotice({ kind: 'error', key: 'notice.diffReadFailed', params: { name: file.name } });
+    }
+  }
+
+  function exportPatch() {
+    client()
+      .diffPatch()
+      .then((text) => {
+        if (text !== null) {
+          const name = `${baseName(docRef.current.name, 'document')}.patch.json`;
+          downloadText(name, text, 'application/json-patch+json');
+          setNotice({ kind: 'info', key: 'notice.patchSaved', params: { name } });
+        }
+      })
+      .catch(reportFailure);
+  }
+
+  function pickChange(change: LocatedChange) {
+    revealPointer(change.anchor);
   }
 
   function pickIssue(issue: LocatedIssue) {
@@ -828,6 +920,25 @@ export function App({ initialLocale }: AppProps) {
                 }}
                 onValidate={runValidation}
                 onPick={pickIssue}
+              />
+            ) : bottomTab === 'diff' ? (
+              <DiffPanel
+                otherName={diffOther?.name ?? null}
+                arrayKey={arrayKey}
+                outcome={summary?.ok ? diffOutcome : null}
+                canCompare={summary?.ok === true}
+                maxLength={formatSize(MAX_DIFF_LENGTH)}
+                t={t}
+                tCount={tCount}
+                formatNumber={formatNumber}
+                onLoad={(file) => void loadDiffDocument(file)}
+                onArrayKey={(key) => {
+                  setArrayKey(key);
+                  diffRef.current = { ...diffRef.current, arrayKey: key };
+                }}
+                onCompare={runDiff}
+                onExport={exportPatch}
+                onPick={pickChange}
               />
             ) : (
               <StatsPanel

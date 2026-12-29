@@ -65,7 +65,7 @@ GitHub Pages constraints:
 | @hyperjump/json-schema                                       | MIT                   | Validation and linting                                 | Not used: compared in ADR-0006 (7 runtime dependencies, fetches unregistered references)                  |
 | ajv                                                          | MIT                   | Validation                                             | Excluded: `new Function` conflicts with the CSP                                                           |
 | json-p3                                                      | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Not used: own engine over the parse index (ADR-0005)                                                      |
-| jsondiffpatch                                                | MIT                   | Structural diff                                        | Optional; try a pointer-based diff first                                                                  |
+| jsondiffpatch                                                | MIT                   | Structural diff                                        | Not used: own pointer-based diff and JSON Patch (ADR-0007)                                                |
 
 Published versions and gzipped sizes are checked with `npm view` and a trial build before each dependency is added; anything above 100 KB gzipped is held for review.
 

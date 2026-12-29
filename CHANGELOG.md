@@ -5,7 +5,14 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+### Added
+
+- **Structural diff and JSON Patch (M3):** a Compare tab opens a second document and compares it with the open one by JSON Pointer in the worker, by position or by a member name that identifies array items (for example `id`). Changes are listed as added, removed, changed, or moved with values and line and column on both sides; a click reveals the value. The changes can be saved as a JSON Patch (RFC 6902). After a first comparison the document is compared again whenever it is parsed. Documents above 48 MiB are not compared.
+- **Diff engine** (`packages/core/src/diff.ts`, ADR-0007): own comparison over the parse index; numbers by exact decimal value, strings after decoding; patch values copied from the source; change and step budgets. `serializeNode` writes one node minified.
+
+### Changed
+
+- **Tabs:** the panel tabs wrap onto a second row when the window is narrow.
 
 ## [DEV-0009] - 2026-12-29
 
