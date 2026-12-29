@@ -336,7 +336,7 @@ test.describe('Open and read (M1)', () => {
     await expect(panel.getByRole('status')).toContainText('/store');
 
     // The table lists the same values; its buttons work with the keyboard.
-    await panel.getByLabel(t('en', 'treemap.view.table')).check();
+    await panel.getByRole('radio', { name: t('en', 'treemap.view.table') }).check();
     const table = panel.getByRole('table', { name: /^Treemap of \/store/ });
     const books = table.getByRole('button', { name: t('en', 'treemap.open', { name: 'books' }) });
     await books.focus();
@@ -365,7 +365,7 @@ test.describe('Open and read (M1)', () => {
       .getByTestId('schema-input')
       .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
     // Reading works without an open document.
-    await panel.getByLabel(t('en', 'schema.view.references')).check();
+    await panel.getByRole('radio', { name: t('en', 'schema.view.references') }).check();
     await expect(panel.getByRole('status').last()).toHaveText(
       t('en', 'schemaMap.referenceSummary', { count: 1, resolved: 1, unresolved: 0 }),
     );
@@ -380,15 +380,17 @@ test.describe('Open and read (M1)', () => {
     );
     await expectNoAxeViolations(page);
 
-    await panel.getByLabel(t('en', 'schema.view.definitions')).check();
+    await panel.getByRole('radio', { name: t('en', 'schema.view.definitions') }).check();
     const definitions = panel.getByRole('table', {
       name: t('en', 'schemaMap.definitionsCaption'),
     });
     await expect(definitions.getByRole('row', { name: /person/ })).toContainText('/$defs/person');
 
     // Arrow keys move between the views like any radio group.
-    await panel.getByLabel(t('en', 'schema.view.definitions')).press('ArrowRight');
-    await expect(panel.getByLabel(t('en', 'schema.view.required'))).toBeChecked();
+    await panel
+      .getByRole('radio', { name: t('en', 'schema.view.definitions') })
+      .press('ArrowRight');
+    await expect(panel.getByRole('radio', { name: t('en', 'schema.view.required') })).toBeChecked();
     const required = panel.getByRole('table', { name: t('en', 'schemaMap.requiredCaption') });
     await expect(required.getByRole('row', { name: /name/ })).toContainText(
       t('en', 'schemaMap.yes'),

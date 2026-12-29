@@ -386,7 +386,7 @@ export function readSchemas(
     if (!resource) {
       return { ...ref, target: null, unresolved: 'not-loaded', to: null };
     }
-    let target: { file: number; pointer: string } | null = null;
+    let target: { file: number; pointer: string } | null;
     if (fragment === null || fragment === '' || fragment.startsWith('/')) {
       const pointer = `${resource.pointer}${fragment ?? ''}`;
       const root = schemas[resource.file]?.value as Json;
