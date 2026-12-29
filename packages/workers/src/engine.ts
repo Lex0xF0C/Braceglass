@@ -67,6 +67,8 @@ import type {
   TableCsvOptions,
   TableOutcome,
   TableRequestOptions,
+  TreemapOutcome,
+  TreemapRequestOptions,
   ValidateRequestOptions,
   ValidationOutcome,
   TreeRow,
