@@ -5,6 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0007] - 2026-12-29
+
+- **Sync:** PR #8
 - **Tool:** Claude Code
 - **Refs:** packages/core/src/query.ts, packages/core/src/iregexp.ts, packages/core/src/value.ts, packages/core/src/index.ts, packages/core/tsconfig.json, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/QueryPanel.tsx, packages/app/src/panels/ShapePanel.tsx, packages/app/src/editor/jsonEditor.ts, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/conformance/, tests/e2e/app.spec.ts, .prettierignore, docs/adr/0005-own-jsonpath-engine.md, docs/conformance.md, docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md
 
