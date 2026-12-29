@@ -5,7 +5,12 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+- **Tool:** Claude Code
+- **Refs:** packages/app/src/App.tsx, packages/app/src/panels/ShapePanel.tsx, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts
+
+### Fixed
+
+- **Shape tab:** a collection with one item reads "(1 item)" in English instead of "(1 items)".
 
 ## [DEV-0008] - 2026-12-29
 
