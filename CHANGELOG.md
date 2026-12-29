@@ -5,6 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0004] - 2026-12-29
+
+- **Sync:** PR #5
 - **Tool:** Claude Code
 - **Refs:** packages/workers/, packages/app/src/, packages/app/package.json, packages/core/src/parse.ts, package.json, package-lock.json, vite.config.ts, scripts/csp-build.test.mjs, scripts/license-exceptions.json, THIRD_PARTY_NOTICES.md, packages/app/public/THIRD_PARTY_NOTICES.md, locales/en.json, locales/ja.json, tests/e2e/, tests/fixtures/, .github/workflows/ci.yml, .prettierignore, docs/adr/0004-reader-architecture.md, docs/adr/0001-technology-stack.md, docs/IMPLEMENTATION_PLAN.md, docs/performance.md, AGENTS.md, README.md, README.ja.md
 
