@@ -5,7 +5,16 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/shape.ts, packages/core/src/jsonpath.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/ShapePanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, README.md, README.ja.md
+
+### Added
+
+- **Shape summary (M2):** a Shape tab lists the items of arrays grouped by path pattern (a JSONPath query with `[*]` for indices), with item types and, for object items, each member name's count, share, and value types. Computed in the worker on first use; bounded by collection, key, and pattern limits.
+
+### Changed
+
+- **Bottom panel tabs:** arrow keys, Home, and End move between any number of tabs.
 
 ## [DEV-0005] - 2026-12-29
 

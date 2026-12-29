@@ -5,6 +5,7 @@ import {
   type FormatHint,
   type LocaleCode,
   type MessageParams,
+  type ShapeSummary,
 } from '@braceglass/core';
 import {
   DocumentClient,
@@ -29,6 +30,7 @@ import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
 import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
 import { ProblemsPanel } from './panels/ProblemsPanel';
+import { ShapePanel } from './panels/ShapePanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { TreeView } from './tree/TreeView';
 
@@ -48,6 +50,9 @@ interface Notice {
   readonly key: string;
   readonly params?: MessageParams;
 }
+
+type BottomTab = 'problems' | 'stats' | 'shape';
+const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape'];
 
 const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,application/json,text/plain';
 
@@ -75,7 +80,12 @@ export function App({ initialLocale }: AppProps) {
   const [location, setLocation] = useState<NodeLocation | null>(null);
   const [scrollRequest, setScrollRequest] = useState<{ row: number; nonce: number } | null>(null);
   const [caret, setCaret] = useState<{ line: number; column: number } | null>(null);
-  const [bottomTab, setBottomTab] = useState<'problems' | 'stats'>('problems');
+  const [bottomTab, setBottomTab] = useState<BottomTab>('problems');
+  /** Shape summary for `summary`; `data` is undefined while it is being computed. */
+  const [shape, setShape] = useState<{
+    readonly summary: OpenSummary;
+    readonly data: ShapeSummary | null | undefined;
+  } | null>(null);
 
   const aboutRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -98,7 +108,12 @@ export function App({ initialLocale }: AppProps) {
     [locale],
   );
   const pluralRules = useMemo(() => new Intl.PluralRules(locale), [locale]);
+  const percentFormat = useMemo(
+    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    [locale],
+  );
   const formatNumber = (value: number) => numberFormat.format(value);
+  const formatPercent = (value: number) => percentFormat.format(value);
   /** Uses `<key>.one` for counts that take the singular in this locale, when the key exists. */
   const tCount = (key: string, count: number) => {
     const singular = `${key}.one`;
@@ -129,6 +144,26 @@ export function App({ initialLocale }: AppProps) {
     });
     applyEditorDiagnostics(docRef.current.summary);
   }, [locale]);
+
+  // Summarize the shape when its tab is shown, once per parsed document.
+  useEffect(() => {
+    const current = doc.summary;
+    if (bottomTab !== 'shape' || !current?.ok || shape?.summary === current) {
+      return;
+    }
+    setShape({ summary: current, data: undefined });
+    client()
+      .shape()
+      .then((data) => {
+        if (docRef.current.summary === current) {
+          setShape({ summary: current, data });
+        }
+      })
+      .catch((error: unknown) => {
+        setShape(null);
+        reportFailure(error);
+      });
+  }, [bottomTab, doc.summary]);
 
   // Mount the editor once.
   useEffect(() => {
@@ -552,7 +587,7 @@ export function App({ initialLocale }: AppProps) {
 
         <section class="pane pane-bottom">
           <div role="tablist" aria-label={t('panel.label')} class="tabs">
-            {(['problems', 'stats'] as const).map((tab) => (
+            {BOTTOM_TABS.map((tab, position) => (
               <button
                 key={tab}
                 type="button"
@@ -563,9 +598,16 @@ export function App({ initialLocale }: AppProps) {
                 tabIndex={bottomTab === tab ? 0 : -1}
                 onClick={() => setBottomTab(tab)}
                 onKeyDown={(event) => {
-                  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                  const target =
+                    event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? BOTTOM_TABS.length - 1
+                        : (position + step + BOTTOM_TABS.length) % BOTTOM_TABS.length;
+                  const next = BOTTOM_TABS[target];
+                  if ((step !== 0 || event.key === 'Home' || event.key === 'End') && next) {
                     event.preventDefault();
-                    const next = tab === 'problems' ? 'stats' : 'problems';
                     setBottomTab(next);
                     document.getElementById(`tab-${next}`)?.focus();
                   }
@@ -596,6 +638,14 @@ export function App({ initialLocale }: AppProps) {
               ) : (
                 <p class="panel-empty">{t('problems.noDocument')}</p>
               )
+            ) : bottomTab === 'shape' ? (
+              <ShapePanel
+                shape={summary?.ok ? (shape?.summary === summary ? shape.data : undefined) : null}
+                t={t}
+                formatNumber={formatNumber}
+                formatPercent={formatPercent}
+                onPointer={revealPointer}
+              />
             ) : (
               <StatsPanel
                 stats={summary?.ok ? summary.stats : null}

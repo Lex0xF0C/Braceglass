@@ -8,6 +8,7 @@ import {
   NodeKind,
   analyzeJson,
   computeLineStarts,
+  computeShape,
   computeStats,
   indexInParent,
   isContainer,
@@ -23,6 +24,7 @@ import {
   type Diagnostic,
   type FormatHint,
   type JsonIndex,
+  type ShapeSummary,
 } from '@braceglass/core';
 import type {
   DocumentInput,
@@ -67,6 +69,8 @@ export class DocumentEngine {
   private readonly expanded = new Set<number>();
   /** Prefix sums of the children's visible row counts, for expanded containers. */
   private readonly prefix = new Map<number, Uint32Array>();
+  /** Shape summary of the current document, computed on first request. */
+  private shapeCache: ShapeSummary | null = null;
 
   open(input: DocumentInput, hint: FormatHint): OpenSummary {
     const t0 = now();
@@ -87,6 +91,7 @@ export class DocumentEngine {
     this.lineStarts = computeLineStarts(text);
     this.expanded.clear();
     this.prefix.clear();
+    this.shapeCache = null;
     const locate = (diagnostics: readonly Diagnostic[]): LocatedDiagnostic[] =>
       diagnostics.map((d) => ({ ...d, ...offsetToLineColumn(this.lineStarts, d.range.start) }));
     const base = {
@@ -336,6 +341,15 @@ export class DocumentEngine {
     }
     const id = resolvePointer(this.index, this.source, pointer);
     return id === null ? null : this.location(id, reveal);
+  }
+
+  /** Shape summary of the current document; computed lazily because most sessions never ask. */
+  shape(): ShapeSummary | null {
+    if (!this.index) {
+      return null;
+    }
+    this.shapeCache ??= computeShape(this.index, this.source);
+    return this.shapeCache;
   }
 
   serialize(indent: number, sortKeys: boolean): string | null {

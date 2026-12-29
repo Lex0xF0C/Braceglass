@@ -7,7 +7,8 @@ export type PathSegment =
   | { readonly type: 'name'; readonly name: string }
   | { readonly type: 'index'; readonly index: number };
 
-function escapeNormalizedName(name: string): string {
+/** Escapes a member name for a single-quoted normalized path segment (RFC 9535 §2.7). */
+export function escapeNormalizedName(name: string): string {
   let out = '';
   for (let i = 0; i < name.length; i += 1) {
     const c = name.charCodeAt(i);

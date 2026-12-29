@@ -16,7 +16,7 @@ export {
   type MessageParams,
 } from './i18n';
 export { analyzeJson } from './analyze';
-export { formatNormalizedPath, type PathSegment } from './jsonpath';
+export { escapeNormalizedName, formatNormalizedPath, type PathSegment } from './jsonpath';
 export { computeLineStarts, offsetToLineColumn, type LineColumn } from './lines';
 export {
   childIds,
@@ -51,6 +51,14 @@ export {
   unescapePointerToken,
   type ParsePointerResult,
 } from './pointer';
+export {
+  computeShape,
+  type KindMix,
+  type ShapeCollection,
+  type ShapeKey,
+  type ShapeOptions,
+  type ShapeSummary,
+} from './shape';
 export { serializeJson, type SerializeOptions } from './serialize';
 export {
   computeStats,

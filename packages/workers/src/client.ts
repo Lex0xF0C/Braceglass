@@ -4,7 +4,7 @@
  * request starts a fresh one.
  */
 
-import type { FormatHint } from '@braceglass/core';
+import type { FormatHint, ShapeSummary } from '@braceglass/core';
 import type {
   DocumentInput,
   NodeLocation,
@@ -173,6 +173,15 @@ export class DocumentClient {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.text;
+  }
+
+  /** Shape summary of the open document, or `null` when it has a syntax error. */
+  async shape(): Promise<ShapeSummary | null> {
+    const result = await this.send({ op: 'shape' }, this.openTimeoutMs);
+    if (result.op !== 'shape') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.shape;
   }
 
   dispose(): void {

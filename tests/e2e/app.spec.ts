@@ -140,6 +140,25 @@ test.describe('Open and read (M1)', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('summarizes the shape of array items', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    await page.getByRole('tab', { name: t('en', 'panel.shape') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByTestId('shape-pattern')).toHaveText("$['store']['books'][*]");
+    const table = panel.getByRole('table', { name: t('en', 'shape.keysCaption', { count: 2 }) });
+    await expect(table.getByRole('row', { name: /title/ })).toContainText('100%');
+    await panel.getByRole('button', { name: t('en', 'shape.showFirst') }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/store/books/0');
+    // Arrow keys move between the tabs.
+    await page.getByRole('tab', { name: t('en', 'panel.shape') }).press('ArrowLeft');
+    await expect(page.getByRole('tab', { name: t('en', 'panel.stats') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectNoAxeViolations(page);
+  });
+
   test('works in Japanese', async ({ page }) => {
     await openApp(page, 'ja');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
@@ -149,6 +168,9 @@ test.describe('Open and read (M1)', () => {
     await expect(
       page.getByText(t('ja', 'diagnostic.strict.duplicate-key', { key: 'name' })),
     ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('tab', { name: t('ja', 'panel.shape') }).click();
+    await expect(page.getByText(t('ja', 'shape.items', { count: 2 }))).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

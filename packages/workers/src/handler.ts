@@ -18,5 +18,7 @@ export function handleRequest(engine: DocumentEngine, request: WorkerRequest): W
       return { op: 'locate', location: engine.locatePointer(request.pointer, request.reveal) };
     case 'serialize':
       return { op: 'serialize', text: engine.serialize(request.indent, request.sortKeys) };
+    case 'shape':
+      return { op: 'shape', shape: engine.shape() };
   }
 }
