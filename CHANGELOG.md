@@ -7,6 +7,23 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0003] - 2026-12-29
+
+- **Sync:** PR #4
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/parse.ts, packages/core/src/diagnostics.ts, packages/core/src/analyze.ts, packages/core/src/navigate.ts, packages/core/src/jsonpath.ts, packages/core/src/lines.ts, packages/core/src/stats.ts, packages/core/src/serialize.ts, packages/core/src/index.ts, docs/adr/0003-own-json-parser.md, docs/adr/0001-technology-stack.md, docs/IMPLEMENTATION_PLAN.md
+
+### Added
+
+- **Parser with offsets (M1):** `parseJson` / `analyzeJson` in `packages/core` build a compact typed-array index of JSON, JSONC (comments, trailing commas), and JSON Lines documents, keeping raw number lexemes, duplicate keys, and UTF-16 offsets. Iterative, with a depth limit. Syntax errors stop at the first error; interoperability findings (duplicate keys, integers beyond 2^53, number overflow, underflow, and excess precision, lone surrogates, noncharacters, BOM, comments, trailing commas, scalar root) are structured warnings with message keys and JSON Pointers (ADR-0003).
+- **Navigation helpers:** JSON Pointer and normalized JSONPath (RFC 9535 §2.7) of a node, pointer resolution, node at an offset, child slices, and line/column lookup.
+- **Statistics:** counts per type, maximum depth, key frequency, container sizes, longest string, and the largest subtrees.
+- **Formatting:** source-preserving format, minify, and key sorting; JSON Lines stay one record per line.
+
+### Changed
+
+- **ADR-0001 and the implementation plan:** parsing uses the in-repo parser instead of `jsonc-parser` (ADR-0003).
+
 ## [DEV-0002] - 2026-12-29
 
 - **Sync:** PR #2, PR #3
