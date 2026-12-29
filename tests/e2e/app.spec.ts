@@ -79,6 +79,9 @@ test.describe('Open and read (M1)', () => {
     await page.keyboard.type('{"b": [1, 2], "a": {}}');
     await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
     await expect(page.getByRole('tree').getByRole('treeitem')).toHaveCount(3);
+    // The caret (after the closing brace) is located once the typed text is parsed.
+    await expect(page.getByTestId('pointer')).toHaveText('""');
+    await expect(page.getByRole('treeitem', { name: /^b array, 2 items/ })).toBeVisible();
 
     await page.getByRole('button', { name: t('en', 'toolbar.sortKeys') }).click();
     await expect(content).toContainText('"a": {}');
