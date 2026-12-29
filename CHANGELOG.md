@@ -15,6 +15,8 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ### Added
 
+- **End-to-end tests in three browsers (M3):** the feature specs now run in Chromium, Firefox, and WebKit (performance budgets, size tiers, and offline support stay in Chromium). New tests use every M3 feature by keyboard and in Japanese, with axe checks.
+
 - **Schema reading (M3):** the Schema tab has four views: Validation, References, Definitions, and Required properties. References shows the `$ref`, `$dynamicRef`, and `$recursiveRef` graph between the loaded files and their definitions as a drawing (up to 150 nodes) and a table that lists every reference with its target or why it is unresolved; Definitions lists the entries of `$defs` and `definitions` with title, type, and how often they are referenced; Required properties lists every property of every schema with `properties`, whether it is required, its type, and its reference. The views work without an open document.
 - **`readSchemas`** (`packages/schema/src/map.ts`): walks subschemas through applicator keywords only and resolves references like the validator does (`$id`, draft-04 `id`, embedded resources, JSON Pointer fragments, `$anchor`, plain-name `id` fragments), never fetching. **`layoutGraph`** (`packages/viz/src/graph.ts`): layered graph layout with cycle breaking and barycenter ordering.
 

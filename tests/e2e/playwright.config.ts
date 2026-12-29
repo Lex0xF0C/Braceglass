@@ -5,7 +5,10 @@ const isCi = Boolean(
     ?.CI,
 );
 
-// Chromium only for now; Firefox and WebKit join when the M3 accessibility pass lands.
+// The feature specs run in Chromium, Firefox, and WebKit. The performance budgets, size tiers, and
+// offline support were measured and are checked in Chromium only.
+const CHROMIUM_ONLY = /(perf|tiers|offline)\.spec\.ts$/;
+
 export default defineConfig({
   testDir: '.',
   testMatch: /\.spec\.ts$/,
@@ -20,7 +23,11 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:3000/',
     trace: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: CHROMIUM_ONLY },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: CHROMIUM_ONLY },
+  ],
   webServer: {
     command: 'npx vite preview --host 127.0.0.1 --port 3000',
     cwd: '../..',

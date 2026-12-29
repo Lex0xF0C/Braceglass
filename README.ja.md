@@ -33,7 +33,7 @@ npm ci
 npm run dev      # http://localhost:3000
 npm run check    # lint、整形、型、テスト、方針の検査
 npm run build    # dist/ に静的サイトを出力
-npm run test:e2e # E2E テスト(初回に `npx playwright install chromium` を実行)
+npm run test:e2e # E2E テスト(初回に `npx playwright install chromium firefox webkit` を実行)
 ```
 
 開発者と AI エージェント向けの規則は [`AGENTS.md`](./AGENTS.md) にあります。
