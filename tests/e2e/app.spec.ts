@@ -464,8 +464,8 @@ test.describe('Open and read (M1)', () => {
       'aria-selected',
       'true',
     );
-    await pressOn(panel.getByLabel(t('en', 'treemap.view.chart')), 'ArrowRight');
-    await expect(panel.getByLabel(t('en', 'treemap.view.table'))).toBeChecked();
+    await pressOn(panel.getByRole('radio', { name: t('en', 'treemap.view.chart') }), 'ArrowRight');
+    await expect(panel.getByRole('radio', { name: t('en', 'treemap.view.table') })).toBeChecked();
     await pressOn(
       panel.getByRole('button', { name: t('en', 'treemap.open', { name: 'people' }) }),
       'Enter',
@@ -501,8 +501,13 @@ test.describe('Open and read (M1)', () => {
     ).setFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
     await pressOn(panel.getByRole('button', { name: t('en', 'schema.validate') }), 'Enter');
     await expect(panel.getByRole('status')).toHaveText(t('en', 'schema.invalid', { count: 2 }));
-    await pressOn(panel.getByLabel(t('en', 'schema.view.validate')), 'ArrowRight');
-    await expect(panel.getByLabel(t('en', 'schema.view.references'))).toBeChecked();
+    await pressOn(
+      panel.getByRole('radio', { name: t('en', 'schema.view.validate') }),
+      'ArrowRight',
+    );
+    await expect(
+      panel.getByRole('radio', { name: t('en', 'schema.view.references') }),
+    ).toBeChecked();
     await expect(
       panel.getByRole('table', { name: t('en', 'schemaMap.referencesCaption') }),
     ).toBeVisible();
@@ -530,7 +535,7 @@ test.describe('Open and read (M1)', () => {
         name: new RegExp(`^${t('ja', 'treemap.root')} のツリーマップ`),
       }),
     ).toBeVisible();
-    await panel.getByLabel(t('ja', 'treemap.view.table')).check();
+    await panel.getByRole('radio', { name: t('ja', 'treemap.view.table') }).check();
     await expect(
       panel.getByRole('columnheader', { name: t('ja', 'treemap.column.share') }),
     ).toBeVisible();
@@ -555,12 +560,12 @@ test.describe('Open and read (M1)', () => {
     await page
       .getByTestId('schema-input')
       .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
-    await panel.getByLabel(t('ja', 'schema.view.references')).check();
+    await panel.getByRole('radio', { name: t('ja', 'schema.view.references') }).check();
     await expect(panel.getByRole('status').last()).toHaveText(
       t('ja', 'schemaMap.referenceSummary', { count: 1, resolved: 1, unresolved: 0 }),
     );
     await expectNoAxeViolations(page);
-    await panel.getByLabel(t('ja', 'schema.view.required')).check();
+    await panel.getByRole('radio', { name: t('ja', 'schema.view.required') }).check();
     await expect(
       panel.getByRole('table', { name: t('ja', 'schemaMap.requiredCaption') }),
     ).toBeVisible();
