@@ -14,8 +14,16 @@ import {
 } from '@codemirror/language';
 import { lintGutter, setDiagnostics, type Diagnostic as LintDiagnostic } from '@codemirror/lint';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import {
+  Compartment,
+  EditorState,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+  type Extension,
+} from '@codemirror/state';
+import {
+  Decoration,
   drawSelection,
   EditorView,
   highlightActiveLine,
@@ -45,6 +53,8 @@ export interface JsonEditor {
   replaceAll(text: string): void;
   select(from: number, to: number, focus: boolean): void;
   setDiagnostics(diagnostics: readonly EditorDiagnostic[]): void;
+  /** Marks ranges (for example JSONPath results); an empty list clears them. */
+  setHighlights(ranges: readonly { readonly from: number; readonly to: number }[]): void;
   setLabels(labels: { readonly ariaLabel: string; readonly placeholder: string }): void;
   focus(): void;
   destroy(): void;
@@ -74,6 +84,36 @@ const highlightStyle = HighlightStyle.define([
   { tag: tags.comment, class: 'tok-comment' },
   { tag: tags.invalid, class: 'tok-invalid' },
 ]);
+
+const setHighlightsEffect = StateEffect.define<readonly { from: number; to: number }[]>();
+const highlightMark = Decoration.mark({ class: 'cm-query-match' });
+
+/** Query result marks; cleared when the document changes, because the offsets go stale. */
+const highlightField = StateField.define({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(setHighlightsEffect)) {
+        const length = transaction.state.doc.length;
+        const builder = new RangeSetBuilder<Decoration>();
+        const sorted = [...effect.value].sort((a, b) => a.from - b.from || a.to - b.to);
+        let last = -1;
+        for (const range of sorted) {
+          const from = Math.max(0, Math.min(range.from, length));
+          const to = Math.max(from, Math.min(range.to, length));
+          // Nested results (a container and its member) would overlap; keep the outer mark.
+          if (to > from && from >= last) {
+            builder.add(from, to, highlightMark);
+            last = to;
+          }
+        }
+        return builder.finish();
+      }
+    }
+    return transaction.docChanged ? Decoration.none : value;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 /** Colors for the classes above; inside the ShadowRoot, so page CSS does not reach them. */
 const theme = EditorView.theme({
@@ -105,6 +145,10 @@ const theme = EditorView.theme({
   '.tok-comment': { color: 'var(--syntax-comment)', fontStyle: 'italic' },
   '.tok-invalid': { color: 'var(--syntax-invalid)' },
   '.cm-placeholder': { color: 'var(--text-secondary)' },
+  '.cm-query-match': {
+    backgroundColor: 'var(--bg-query-match)',
+    outline: '1px solid var(--border-query-match)',
+  },
 });
 
 export function mountJsonEditor(options: JsonEditorOptions): JsonEditor {
@@ -171,6 +215,7 @@ export function mountJsonEditor(options: JsonEditorOptions): JsonEditor {
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...searchKeymap]),
         labels.of(labelExtension()),
         mode === 'read-only' ? [EditorState.readOnly.of(true)] : [],
+        highlightField,
         fileDrop,
         listener,
       ],
@@ -223,6 +268,9 @@ export function mountJsonEditor(options: JsonEditorOptions): JsonEditor {
         };
       });
       view.dispatch(setDiagnostics(view.state, lint));
+    },
+    setHighlights(ranges) {
+      view.dispatch({ effects: setHighlightsEffect.of(ranges) });
     },
     setLabels(next) {
       ariaLabel = next.ariaLabel;

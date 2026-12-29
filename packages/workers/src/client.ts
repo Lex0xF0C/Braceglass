@@ -9,6 +9,7 @@ import type {
   DocumentInput,
   NodeLocation,
   OpenSummary,
+  QueryOutcome,
   TreeWindow,
   WorkerEnvelope,
   WorkerReply,
@@ -182,6 +183,15 @@ export class DocumentClient {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.shape;
+  }
+
+  /** Runs a JSONPath query on the open document. */
+  async query(text: string, maxHits: number): Promise<QueryOutcome> {
+    const result = await this.send({ op: 'query', text, maxHits }, this.openTimeoutMs);
+    if (result.op !== 'query') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
   }
 
   dispose(): void {

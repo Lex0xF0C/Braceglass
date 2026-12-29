@@ -8,6 +8,7 @@ import type {
   Diagnostic,
   DiagnosticCode,
   FormatHint,
+  JsonPathErrorCode,
   JsonStats,
   NodeKind,
   ShapeSummary,
@@ -109,6 +110,38 @@ export interface NodeLocation {
   readonly visibleRows: number;
 }
 
+/** One JSONPath result with its location. */
+export interface QueryHit {
+  readonly id: number;
+  readonly kind: NodeKind;
+  readonly pointer: string;
+  readonly jsonPath: string;
+  readonly start: number;
+  readonly end: number;
+  readonly keyStart: number | null;
+  readonly line: number;
+  readonly column: number;
+  /** Raw scalar text (shortened); empty for containers. */
+  readonly preview: string;
+  readonly childCount: number;
+}
+
+export type QueryOutcome =
+  | {
+      readonly ok: true;
+      /** Number of results; only the first `hits.length` are listed. */
+      readonly total: number;
+      readonly hits: readonly QueryHit[];
+      readonly ms: number;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'invalid';
+      readonly code: JsonPathErrorCode;
+      readonly position: number;
+    }
+  | { readonly ok: false; readonly reason: 'budget' | 'no-document' };
+
 export type WorkerRequest =
   | { readonly op: 'open'; readonly input: DocumentInput; readonly hint: FormatHint }
   | { readonly op: 'window'; readonly start: number; readonly count: number }
@@ -117,7 +150,8 @@ export type WorkerRequest =
   | { readonly op: 'locateNode'; readonly id: number; readonly reveal: boolean }
   | { readonly op: 'locatePointer'; readonly pointer: string; readonly reveal: boolean }
   | { readonly op: 'serialize'; readonly indent: number; readonly sortKeys: boolean }
-  | { readonly op: 'shape' };
+  | { readonly op: 'shape' }
+  | { readonly op: 'query'; readonly text: string; readonly maxHits: number };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
@@ -125,7 +159,8 @@ export type WorkerResult =
   | { readonly op: 'toggle'; readonly visibleRows: number }
   | { readonly op: 'locate'; readonly location: NodeLocation | null }
   | { readonly op: 'serialize'; readonly text: string | null }
-  | { readonly op: 'shape'; readonly shape: ShapeSummary | null };
+  | { readonly op: 'shape'; readonly shape: ShapeSummary | null }
+  | { readonly op: 'query'; readonly outcome: QueryOutcome };
 
 export interface WorkerEnvelope {
   readonly requestId: number;

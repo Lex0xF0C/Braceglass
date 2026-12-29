@@ -17,6 +17,7 @@ export {
 } from './i18n';
 export { analyzeJson } from './analyze';
 export { escapeNormalizedName, formatNormalizedPath, type PathSegment } from './jsonpath';
+export { compileIRegexp } from './iregexp';
 export { computeLineStarts, offsetToLineColumn, type LineColumn } from './lines';
 export {
   childIds,
@@ -52,6 +53,16 @@ export {
   type ParsePointerResult,
 } from './pointer';
 export {
+  evaluateJsonPath,
+  parseJsonPath,
+  type EvaluateOptions,
+  type EvaluateResult,
+  type JsonPathError,
+  type JsonPathErrorCode,
+  type JsonPathQuery,
+  type ParseJsonPathResult,
+} from './query';
+export {
   computeShape,
   type KindMix,
   type ShapeCollection,
@@ -67,3 +78,4 @@ export {
   type StatsOptions,
   type SubtreeSize,
 } from './stats';
+export { toJsValue, type JsonValue } from './value';

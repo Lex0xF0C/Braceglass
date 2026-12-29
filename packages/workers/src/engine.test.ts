@@ -121,4 +121,23 @@ describe('decodeUtf8', () => {
     engine.open({ type: 'text', text: '{' }, 'auto');
     expect(engine.shape()).toBeNull();
   });
+  it('runs JSONPath queries and lists results with locations', () => {
+    const engine = new DocumentEngine();
+    expect(engine.query('$', 10)).toEqual({ ok: false, reason: 'no-document' });
+    openText(engine, SOURCE);
+    const outcome = engine.query('$.a[?@ > 15]', 1);
+    expect(outcome).toMatchObject({ ok: true, total: 2 });
+    if (!outcome.ok) {
+      throw new Error('query failed');
+    }
+    expect(outcome.hits).toHaveLength(1);
+    expect(outcome.hits[0]).toMatchObject({
+      pointer: '/a/1',
+      jsonPath: "$['a'][1]",
+      start: SOURCE.indexOf('20'),
+      line: 1,
+      preview: '20',
+    });
+    expect(engine.query('$.a[', 10)).toMatchObject({ ok: false, reason: 'invalid', position: 4 });
+  });
 });

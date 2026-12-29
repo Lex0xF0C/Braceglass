@@ -5,7 +5,18 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/query.ts, packages/core/src/iregexp.ts, packages/core/src/value.ts, packages/core/src/index.ts, packages/core/tsconfig.json, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/QueryPanel.tsx, packages/app/src/panels/ShapePanel.tsx, packages/app/src/editor/jsonEditor.ts, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/conformance/, tests/e2e/app.spec.ts, .prettierignore, docs/adr/0005-own-jsonpath-engine.md, docs/conformance.md, docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md
+
+### Added
+
+- **JSONPath queries (M2):** a JSONPath tab runs RFC 9535 queries in the worker and lists the first 1,000 results with their normalized paths, values, and line and column; results are marked in the editor and a click reveals the node. Errors name the problem and its position. The Shape tab can run a collection's pattern as a query.
+- **JSONPath engine** (`packages/core/src/query.ts`, ADR-0005): own parser and evaluator over the parse index with the RFC 9535 functions, I-Regexp (RFC 9485) translation for `match` and `search`, and a step budget. `toJsValue` converts a node to plain data.
+- **Conformance:** the JSONPath Compliance Test Suite (commit `9c3681e`, BSD-2-Clause) is vendored in `tests/conformance/jsonpath/` and runs with the unit tests; all 753 tests pass (`docs/conformance.md`).
+
+### Changed
+
+- **Plan:** `json-p3` is no longer a candidate (ADR-0005).
 
 ## [DEV-0006] - 2026-12-29
 

@@ -20,5 +20,7 @@ export function handleRequest(engine: DocumentEngine, request: WorkerRequest): W
       return { op: 'serialize', text: engine.serialize(request.indent, request.sortKeys) };
     case 'shape':
       return { op: 'shape', shape: engine.shape() };
+    case 'query':
+      return { op: 'query', outcome: engine.query(request.text, request.maxHits) };
   }
 }

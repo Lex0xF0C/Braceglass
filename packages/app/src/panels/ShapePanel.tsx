@@ -9,12 +9,21 @@ export interface ShapePanelProps {
   readonly formatNumber: (value: number) => string;
   readonly formatPercent: (value: number) => string;
   readonly onPointer: (pointer: string) => void;
+  /** Runs the collection's pattern as a JSONPath query. */
+  readonly onQuery: (pattern: string) => void;
 }
 
 const KINDS = ['object', 'array', 'string', 'number', 'boolean', 'null'] as const;
 
 /** Key presence rates and type mixes across the items of arrays (plan: "Shape summary"). */
-export function ShapePanel({ shape, t, formatNumber, formatPercent, onPointer }: ShapePanelProps) {
+export function ShapePanel({
+  shape,
+  t,
+  formatNumber,
+  formatPercent,
+  onPointer,
+  onQuery,
+}: ShapePanelProps) {
   const [selected, setSelected] = useState(0);
   if (shape === undefined) {
     return <p class="panel-empty">{t('shape.loading')}</p>;
@@ -63,6 +72,9 @@ export function ShapePanel({ shape, t, formatNumber, formatPercent, onPointer }:
           onClick={() => onPointer(collection.examplePointer)}
         >
           {t('shape.showFirst')}
+        </button>
+        <button type="button" class="link-button" onClick={() => onQuery(collection.pattern)}>
+          {t('shape.query')}
         </button>
       </div>
       <p class="shape-line">

@@ -9,6 +9,7 @@ import {
   analyzeJson,
   computeLineStarts,
   computeShape,
+  evaluateJsonPath,
   computeStats,
   indexInParent,
   isContainer,
@@ -18,6 +19,7 @@ import {
   nodeJsonPath,
   nodePointer,
   offsetToLineColumn,
+  parseJsonPath,
   resolvePointer,
   scalarPreview,
   serializeJson,
@@ -32,6 +34,8 @@ import type {
   NodeLocation,
   OpenSummary,
   PathStep,
+  QueryHit,
+  QueryOutcome,
   TreeRow,
   TreeWindow,
 } from './protocol';
@@ -350,6 +354,41 @@ export class DocumentEngine {
     }
     this.shapeCache ??= computeShape(this.index, this.source);
     return this.shapeCache;
+  }
+
+  /** Runs a JSONPath query (RFC 9535) and lists the first `maxHits` results with locations. */
+  query(text: string, maxHits: number): QueryOutcome {
+    const index = this.index;
+    if (!index) {
+      return { ok: false, reason: 'no-document' };
+    }
+    const parsed = parseJsonPath(text);
+    if (!parsed.ok) {
+      return { ok: false, reason: 'invalid', ...parsed.error };
+    }
+    const t0 = now();
+    const result = evaluateJsonPath(index, this.source, parsed.query);
+    if (!result.ok) {
+      return { ok: false, reason: 'budget' };
+    }
+    const hits: QueryHit[] = result.nodes.slice(0, Math.max(0, maxHits)).map((id) => {
+      const ks = index.keyStart[id] ?? NO_KEY;
+      const start = index.start[id] ?? 0;
+      const container = isContainer(index, id);
+      return {
+        id,
+        kind: (index.kind[id] ?? NodeKind.Null) as NodeKind,
+        pointer: nodePointer(index, this.source, id),
+        jsonPath: nodeJsonPath(index, this.source, id),
+        start,
+        end: index.end[id] ?? start,
+        keyStart: ks === NO_KEY ? null : ks,
+        ...offsetToLineColumn(this.lineStarts, start),
+        preview: container ? '' : scalarPreview(index, this.source, id, MAX_LABEL),
+        childCount: container ? (index.childCount[id] ?? 0) : 0,
+      };
+    });
+    return { ok: true, total: result.nodes.length, hits, ms: now() - t0 };
   }
 
   serialize(indent: number, sortKeys: boolean): string | null {
