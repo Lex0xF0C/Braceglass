@@ -119,4 +119,23 @@ describe('generate-notices', () => {
     expect(markdown).toContain('## xmlchars@2.2.0');
     expect(markdown).toContain('```text\nMIT License Text\n```');
   });
+
+  it('adds upstream license supplements when the npm package ships no license file', () => {
+    const markdown = renderThirdPartyNotices([
+      {
+        name: '@scope/no-license-file',
+        version: '1.0.0',
+        license: 'MIT',
+        author: null,
+        repository: null,
+        licenseFileName: null,
+        licenseText: null,
+        extraLicenses: [{ fileName: 'LICENSE.md', text: 'Upstream MIT text' }],
+      },
+    ]);
+    expect(markdown).toContain('No `LICENSE` or `COPYING` file is distributed inside');
+    expect(markdown).toContain(
+      'License text from the upstream repository (`LICENSE.md`):\n\n```text\nUpstream MIT text\n```',
+    );
+  });
 });

@@ -10,6 +10,8 @@ import type {
   NodeLocation,
   OpenSummary,
   QueryOutcome,
+  ValidateRequestOptions,
+  ValidationOutcome,
   TreeWindow,
   WorkerEnvelope,
   WorkerReply,
@@ -189,6 +191,15 @@ export class DocumentClient {
   async query(text: string, maxHits: number): Promise<QueryOutcome> {
     const result = await this.send({ op: 'query', text, maxHits }, this.openTimeoutMs);
     if (result.op !== 'query') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
+  }
+
+  /** Validates the open document against the loaded schema files. */
+  async validate(options: ValidateRequestOptions): Promise<ValidationOutcome> {
+    const result = await this.send({ op: 'validate', options }, this.openTimeoutMs);
+    if (result.op !== 'validate') {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.outcome;

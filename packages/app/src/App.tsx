@@ -9,13 +9,17 @@ import {
 } from '@braceglass/core';
 import {
   DocumentClient,
+  MAX_VALIDATE_LENGTH,
   WorkerRequestError,
+  type LocatedIssue,
   type LocatedDiagnostic,
   type NodeLocation,
   type OpenSummary,
   type PathStep,
   type QueryHit,
   type QueryOutcome,
+  type SchemaFileInput,
+  type ValidationOutcome,
   type TreeRow,
 } from '@braceglass/workers';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -33,6 +37,7 @@ import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
 import { ProblemsPanel } from './panels/ProblemsPanel';
 import { QueryPanel } from './panels/QueryPanel';
+import { SchemaPanel, type SchemaSettings } from './panels/SchemaPanel';
 import { ShapePanel } from './panels/ShapePanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { TreeView } from './tree/TreeView';
@@ -54,11 +59,15 @@ interface Notice {
   readonly params?: MessageParams;
 }
 
-type BottomTab = 'problems' | 'stats' | 'shape' | 'query';
-const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape', 'query'];
+type BottomTab = 'problems' | 'stats' | 'shape' | 'query' | 'schema';
+const BOTTOM_TABS: readonly BottomTab[] = ['problems', 'stats', 'shape', 'query', 'schema'];
 
 /** Query results listed (and marked in the editor) at most. */
 const MAX_QUERY_HITS = 1000;
+/** Validation issues listed at most. */
+const MAX_SCHEMA_ISSUES = 1000;
+/** Largest schema file accepted. */
+const MAX_SCHEMA_FILE = 8 * 1024 * 1024;
 
 const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,application/json,text/plain';
 
@@ -95,6 +104,18 @@ export function App({ initialLocale }: AppProps) {
   const [queryText, setQueryText] = useState('');
   /** `undefined` while a query runs. */
   const [queryOutcome, setQueryOutcome] = useState<QueryOutcome | null | undefined>(null);
+  const [schemaFiles, setSchemaFiles] = useState<readonly SchemaFileInput[]>([]);
+  const [schemaSettings, setSchemaSettings] = useState<SchemaSettings>({
+    main: 0,
+    draft: 'auto',
+    assertFormat: true,
+  });
+  /** `undefined` while validating. */
+  const [validation, setValidation] = useState<ValidationOutcome | null | undefined>(null);
+  /** Validate again after each parse once the user has asked for validation. */
+  const revalidate = useRef(false);
+  const schemaRef = useRef({ files: schemaFiles, settings: schemaSettings });
+  schemaRef.current = { files: schemaFiles, settings: schemaSettings };
 
   const aboutRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -174,6 +195,13 @@ export function App({ initialLocale }: AppProps) {
       });
   }, [bottomTab, doc.summary]);
 
+  // Validate again after a new parse, when the user has validated before.
+  useEffect(() => {
+    if (revalidate.current && doc.summary?.ok && schemaRef.current.files.length > 0) {
+      runValidation();
+    }
+  }, [doc.summary]);
+
   // Mark query results in the editor.
   useEffect(() => {
     const editor = editorRef.current;
@@ -227,6 +255,7 @@ export function App({ initialLocale }: AppProps) {
   function applySummary(summary: OpenSummary) {
     // Query results refer to the previous parse.
     setQueryOutcome(null);
+    setValidation(null);
     setDoc((previous) => ({ ...previous, summary }));
     docRef.current = { ...docRef.current, summary };
     applyEditorDiagnostics(summary);
@@ -442,6 +471,74 @@ export function App({ initialLocale }: AppProps) {
         setQueryOutcome(null);
         reportFailure(error);
       });
+  }
+
+  function runValidation() {
+    const current = docRef.current.summary;
+    const { files, settings } = schemaRef.current;
+    if (!current?.ok || files.length === 0) {
+      return;
+    }
+    revalidate.current = true;
+    setValidation(undefined);
+    client()
+      .validate({
+        schemas: files,
+        main: Math.min(settings.main, files.length - 1),
+        draft: settings.draft,
+        assertFormat: settings.assertFormat,
+        maxIssues: MAX_SCHEMA_ISSUES,
+      })
+      .then((outcome) => {
+        if (docRef.current.summary === current) {
+          setValidation(outcome);
+        }
+      })
+      .catch((error: unknown) => {
+        setValidation(null);
+        reportFailure(error);
+      });
+  }
+
+  async function loadSchemas(picked: readonly File[]) {
+    const tooLarge = picked.find((file) => file.size > MAX_SCHEMA_FILE);
+    if (tooLarge) {
+      setNotice({
+        kind: 'error',
+        key: 'notice.schemaTooLarge',
+        params: { name: tooLarge.name, limit: formatSize(MAX_SCHEMA_FILE) },
+      });
+      return;
+    }
+    try {
+      const loaded = await Promise.all(
+        picked.map(async (file) => ({ name: file.name, text: await file.text() })),
+      );
+      // A file with the same name replaces the earlier one.
+      const names = new Set(loaded.map((file) => file.name));
+      const next = [...schemaRef.current.files.filter((file) => !names.has(file.name)), ...loaded];
+      schemaRef.current = { ...schemaRef.current, files: next };
+      setSchemaFiles(next);
+      setValidation(null);
+      setNotice({
+        kind: 'info',
+        key: 'notice.schemasLoaded',
+        params: { names: loaded.map((file) => file.name).join(', ') },
+      });
+    } catch {
+      setNotice({ kind: 'error', key: 'notice.schemaReadFailed' });
+    }
+  }
+
+  function clearSchemas() {
+    revalidate.current = false;
+    setSchemaFiles([]);
+    setSchemaSettings((previous) => ({ ...previous, main: 0 }));
+    setValidation(null);
+  }
+
+  function pickIssue(issue: LocatedIssue) {
+    revealPointer(issue.pointer);
   }
 
   function queryPattern(pattern: string) {
@@ -709,6 +806,25 @@ export function App({ initialLocale }: AppProps) {
                 onRun={runQuery}
                 onClear={() => setQueryOutcome(null)}
                 onPick={pickHit}
+              />
+            ) : bottomTab === 'schema' ? (
+              <SchemaPanel
+                files={schemaFiles}
+                settings={schemaSettings}
+                outcome={summary?.ok ? validation : null}
+                canValidate={summary?.ok === true}
+                maxLength={formatSize(MAX_VALIDATE_LENGTH)}
+                t={t}
+                tCount={tCount}
+                formatNumber={formatNumber}
+                onLoad={(picked) => void loadSchemas(picked)}
+                onClear={clearSchemas}
+                onSettings={(next) => {
+                  setSchemaSettings(next);
+                  setValidation(null);
+                }}
+                onValidate={runValidation}
+                onPick={pickIssue}
               />
             ) : (
               <StatsPanel

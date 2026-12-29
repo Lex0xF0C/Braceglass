@@ -315,6 +315,16 @@ export function renderThirdPartyNotices(entries) {
         `No \`LICENSE\` or \`COPYING\` file is distributed inside the \`${entry.name}@${entry.version}\` npm package; license metadata above is taken from its \`package.json\`.`,
         '',
       );
+      for (const extra of entry.extraLicenses ?? []) {
+        lines.push(
+          `License text from the upstream repository (\`${extra.fileName}\`):`,
+          '',
+          '```text',
+          extra.text,
+          '```',
+          '',
+        );
+      }
     }
   }
 

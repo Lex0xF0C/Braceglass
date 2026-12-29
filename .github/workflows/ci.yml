@@ -66,3 +66,25 @@ jobs:
 
       - name: Run end-to-end, accessibility, and performance checks
         run: npm run test:e2e
+
+  # TEMPORARY (PR only, removed before merge): validator comparison for ADR-0006.
+  compare-validators:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the runner-up validator without saving it
+        run: npm install --no-save @hyperjump/json-schema@1.18.1
+
+      - name: Compare validators on the JSON-Schema-Test-Suite
+        run: node scripts/compare-validators.mjs

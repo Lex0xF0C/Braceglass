@@ -25,9 +25,20 @@ import {
   serializeJson,
   type Diagnostic,
   type FormatHint,
+  toJsValue,
+  type DetectedFormat,
   type JsonIndex,
   type ShapeSummary,
 } from '@braceglass/core';
+import {
+  detectDraft,
+  schemaCoverage,
+  splitSummaryIssues,
+  prepareValidator,
+  type LoadedSchema,
+  type SchemaDraft,
+  type ValidationIssue,
+} from '@braceglass/schema';
 import type {
   DocumentInput,
   LocatedDiagnostic,
@@ -36,9 +47,13 @@ import type {
   PathStep,
   QueryHit,
   QueryOutcome,
+  LocatedIssue,
+  ValidateRequestOptions,
+  ValidationOutcome,
   TreeRow,
   TreeWindow,
 } from './protocol';
+import { MAX_VALIDATE_LENGTH } from './protocol';
 
 const MAX_LABEL = 200;
 const MAX_RESTORED_EXPANSIONS = 500;
@@ -75,6 +90,7 @@ export class DocumentEngine {
   private readonly prefix = new Map<number, Uint32Array>();
   /** Shape summary of the current document, computed on first request. */
   private shapeCache: ShapeSummary | null = null;
+  private format: DetectedFormat = 'json';
 
   open(input: DocumentInput, hint: FormatHint): OpenSummary {
     const t0 = now();
@@ -96,6 +112,7 @@ export class DocumentEngine {
     this.expanded.clear();
     this.prefix.clear();
     this.shapeCache = null;
+    this.format = result.format;
     const locate = (diagnostics: readonly Diagnostic[]): LocatedDiagnostic[] =>
       diagnostics.map((d) => ({ ...d, ...offsetToLineColumn(this.lineStarts, d.range.start) }));
     const base = {
@@ -391,7 +408,128 @@ export class DocumentEngine {
     return { ok: true, total: result.nodes.length, hits, ms: now() - t0 };
   }
 
+  /** Validates the document against the loaded schema files (JSON Lines: record by record). */
+  validate(options: ValidateRequestOptions): ValidationOutcome {
+    const index = this.index;
+    if (!index) {
+      return { ok: false, reason: 'no-document' };
+    }
+    if (this.source.length > MAX_VALIDATE_LENGTH) {
+      return { ok: false, reason: 'too-large' };
+    }
+    const t0 = now();
+    const loaded: LoadedSchema[] = [];
+    for (const file of options.schemas) {
+      const parsed = analyzeJson(file.text, { format: 'auto' });
+      if (!parsed.ok) {
+        const error =
+          parsed.diagnostics.find((d) => d.severity === 'error') ?? parsed.diagnostics[0];
+        const at = offsetToLineColumn(computeLineStarts(file.text), error?.range.start ?? 0);
+        return {
+          ok: false,
+          reason: 'schema-syntax',
+          file: file.name,
+          ...at,
+          messageKey: error?.messageKey ?? 'diagnostic.syntax.unexpected-end',
+          params: error?.params ?? {},
+        };
+      }
+      if (parsed.format === 'jsonl') {
+        return { ok: false, reason: 'invalid-schema', detail: file.name };
+      }
+      loaded.push({ name: file.name, value: toJsValue(parsed.index, file.text) });
+    }
+    const main = loaded[options.main];
+    if (!main) {
+      return { ok: false, reason: 'no-schema', detail: '' };
+    }
+    let draft: SchemaDraft;
+    let draftSource: 'chosen' | 'declared' | 'approximated' | 'assumed';
+    let declared: string | null = null;
+    if (options.draft === 'auto') {
+      const detected = detectDraft(main.value);
+      if (detected.kind === 'declared') {
+        draft = detected.draft;
+        draftSource = 'declared';
+      } else if (detected.kind === 'approximated') {
+        draft = detected.draft;
+        draftSource = 'approximated';
+        declared = detected.declared;
+      } else {
+        draft = '2020-12';
+        draftSource = 'assumed';
+        declared = detected.kind === 'unknown' ? detected.declared : null;
+      }
+    } else {
+      draft = options.draft;
+      draftSource = 'chosen';
+    }
+    // Coverage first: validation without format assertion empties the shared format table.
+    const coverage = schemaCoverage(loaded.map((schema) => schema.value));
+    const jsonl = this.format === 'jsonl';
+    const records = jsonl ? childIdsOf(index, index.root) : [index.root];
+    const prepared = prepareValidator(loaded, {
+      draft,
+      assertFormat: options.assertFormat,
+      main: options.main,
+    });
+    if (!prepared.ok) {
+      return { ok: false, reason: prepared.reason, detail: prepared.detail };
+    }
+    const issues: ValidationIssue[] = [];
+    let valid = true;
+    for (let position = 0; position < records.length; position += 1) {
+      const record = records[position] ?? index.root;
+      const result = prepared.run(toJsValue(index, this.source, record));
+      if (!result.ok) {
+        return { ok: false, reason: result.reason, detail: result.detail };
+      }
+      valid &&= result.valid;
+      const prefix = jsonl ? `/${position}` : '';
+      for (const issue of result.issues) {
+        issues.push({ ...issue, pointer: `${prefix}${issue.pointer}` });
+      }
+    }
+    const { specific, summaries } = splitSummaryIssues(issues);
+    const located: LocatedIssue[] = specific
+      .slice(0, Math.max(0, options.maxIssues))
+      .map((issue) => {
+        const id = resolvePointer(index, this.source, issue.pointer);
+        if (id === null) {
+          return { ...issue, start: null, end: null, keyStart: null, line: null, column: null };
+        }
+        const start = index.start[id] ?? 0;
+        const ks = index.keyStart[id] ?? NO_KEY;
+        return {
+          ...issue,
+          start,
+          end: index.end[id] ?? start,
+          keyStart: ks === NO_KEY ? null : ks,
+          ...offsetToLineColumn(this.lineStarts, ks === NO_KEY ? start : ks),
+        };
+      });
+    return {
+      ok: true,
+      valid,
+      draft,
+      draftSource,
+      declared,
+      records: jsonl ? records.length : null,
+      total: specific.length,
+      summaries,
+      issues: located,
+      unknownKeywords: coverage.unknownKeywords,
+      uncheckedFormats: coverage.uncheckedFormats,
+      ms: now() - t0,
+    };
+  }
+
   serialize(indent: number, sortKeys: boolean): string | null {
     return this.index ? serializeJson(this.index, this.source, { indent, sortKeys }) : null;
   }
+}
+
+function childIdsOf(index: JsonIndex, id: number): number[] {
+  const first = index.childStart[id] ?? 0;
+  return Array.from(index.children.subarray(first, first + (index.childCount[id] ?? 0)));
 }

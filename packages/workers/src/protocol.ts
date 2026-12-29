@@ -13,6 +13,7 @@ import type {
   NodeKind,
   ShapeSummary,
 } from '@braceglass/core';
+import type { SchemaDraft } from '@braceglass/schema';
 
 /** Document input: raw file bytes (transferred) or text from the editor. */
 export type DocumentInput =
@@ -142,6 +143,74 @@ export type QueryOutcome =
     }
   | { readonly ok: false; readonly reason: 'budget' | 'no-document' };
 
+/** Documents above this length are not validated: the validator needs a full copy as data. */
+export const MAX_VALIDATE_LENGTH = 48 * 1024 * 1024;
+
+export interface SchemaFileInput {
+  readonly name: string;
+  readonly text: string;
+}
+
+export interface ValidateRequestOptions {
+  readonly schemas: readonly SchemaFileInput[];
+  /** Index of the main schema; the other files are reference targets. */
+  readonly main: number;
+  /** `auto` reads `$schema` and assumes 2020-12 without it. */
+  readonly draft: SchemaDraft | 'auto';
+  readonly assertFormat: boolean;
+  readonly maxIssues: number;
+}
+
+/** A validation error with the location of its instance value. */
+export interface LocatedIssue {
+  readonly pointer: string;
+  readonly keyword: string;
+  readonly keywordLocation: string;
+  /** The validator's message, in English. */
+  readonly detail: string;
+  /** Location of the value, or null when the pointer does not resolve. */
+  readonly start: number | null;
+  readonly end: number | null;
+  readonly keyStart: number | null;
+  readonly line: number | null;
+  readonly column: number | null;
+}
+
+export type ValidationOutcome =
+  | {
+      readonly ok: true;
+      readonly valid: boolean;
+      readonly draft: SchemaDraft;
+      /** How the draft was chosen: by the user, from `$schema`, approximated, or assumed. */
+      readonly draftSource: 'chosen' | 'declared' | 'approximated' | 'assumed';
+      /** `$schema` value when it was approximated or not recognized. */
+      readonly declared: string | null;
+      /** JSON Lines: number of records validated one by one; otherwise null. */
+      readonly records: number | null;
+      /** Specific issues (summaries of combining keywords left out); only the first are listed. */
+      readonly total: number;
+      readonly summaries: number;
+      readonly issues: readonly LocatedIssue[];
+      readonly unknownKeywords: readonly string[];
+      readonly uncheckedFormats: readonly string[];
+      readonly ms: number;
+    }
+  | { readonly ok: false; readonly reason: 'no-document' | 'too-large' }
+  | {
+      readonly ok: false;
+      readonly reason: 'schema-syntax';
+      readonly file: string;
+      readonly line: number;
+      readonly column: number;
+      readonly messageKey: string;
+      readonly params: Readonly<Record<string, string | number>>;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'no-schema' | 'unresolved-ref' | 'duplicate-uri' | 'invalid-schema';
+      readonly detail: string;
+    };
+
 export type WorkerRequest =
   | { readonly op: 'open'; readonly input: DocumentInput; readonly hint: FormatHint }
   | { readonly op: 'window'; readonly start: number; readonly count: number }
@@ -151,7 +220,8 @@ export type WorkerRequest =
   | { readonly op: 'locatePointer'; readonly pointer: string; readonly reveal: boolean }
   | { readonly op: 'serialize'; readonly indent: number; readonly sortKeys: boolean }
   | { readonly op: 'shape' }
-  | { readonly op: 'query'; readonly text: string; readonly maxHits: number };
+  | { readonly op: 'query'; readonly text: string; readonly maxHits: number }
+  | { readonly op: 'validate'; readonly options: ValidateRequestOptions };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
@@ -160,7 +230,8 @@ export type WorkerResult =
   | { readonly op: 'locate'; readonly location: NodeLocation | null }
   | { readonly op: 'serialize'; readonly text: string | null }
   | { readonly op: 'shape'; readonly shape: ShapeSummary | null }
-  | { readonly op: 'query'; readonly outcome: QueryOutcome };
+  | { readonly op: 'query'; readonly outcome: QueryOutcome }
+  | { readonly op: 'validate'; readonly outcome: ValidationOutcome };
 
 export interface WorkerEnvelope {
   readonly requestId: number;

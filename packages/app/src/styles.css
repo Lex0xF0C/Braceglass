@@ -437,6 +437,65 @@ code {
   padding: 4px 8px;
 }
 
+.schema-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.schema-status,
+.schema-line {
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.schema-line {
+  color: var(--text-secondary);
+}
+
+.schema-status.is-error {
+  color: var(--text-error);
+}
+
+.schema-issues {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schema-issue {
+  display: grid;
+  min-height: 24px;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.schema-issue-pointer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schema-issue-detail {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.schema-issue-where {
+  color: var(--text-secondary);
+}
+
 .query-status.is-error {
   color: var(--text-error);
 }
