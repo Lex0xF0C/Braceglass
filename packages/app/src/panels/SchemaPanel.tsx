@@ -134,7 +134,9 @@ export function SchemaPanel({
   } else if (outcome.reason === 'no-document') {
     status = t('schema.noDocument');
   } else {
-    status = t(`schema.error.${outcome.reason}`, { detail: outcome.detail });
+    status = t(`schema.error.${outcome.reason}`, {
+      detail: 'detail' in outcome ? outcome.detail : '',
+    });
   }
 
   const failed = outcome !== null && outcome !== undefined && (!outcome.ok || !outcome.valid);
