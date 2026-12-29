@@ -7,6 +7,17 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0002] - 2026-12-29
+
+- **Sync:** PR #2, PR #3
+- **Tool:** Claude Code
+- **Refs:** .github/workflows/ci.yml, .github/workflows/pages.yml, package.json, package-lock.json, packages/app/package.json, THIRD_PARTY_NOTICES.md, packages/app/public/THIRD_PARTY_NOTICES.md
+
+### Changed
+
+- **GitHub Actions (Dependabot, PR #2):** `actions/setup-node` moved to a newer commit of v7 in `ci.yml` and `pages.yml`.
+- **npm dependencies (Dependabot, PR #3):** eslint 10.17.0, prettier 3.10.3, typescript-eslint 8.76.0, vite 8.4.4, vitest 5.1.2, and preact 11.3.0 (runtime). Third-party notices regenerated for preact 11.3.0; its MIT license text is unchanged from 11.2.0.
+
 ## [DEV-0001] - 2026-12-23
 
 - **Sync:** PR #1
