@@ -1,0 +1,14 @@
+{
+  "store": {
+    "name": "Corner shop",
+    "名前": "角の店",
+    "books": [
+      { "title": "A", "price": 8.95, "tags": ["fiction"] },
+      { "title": "B", "price": 12.5, "tags": [] }
+    ],
+    "id": 12345678901234567890,
+    "open": true,
+    "owner": null,
+    "name": "Duplicate"
+  }
+}

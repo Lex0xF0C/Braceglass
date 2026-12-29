@@ -30,6 +30,7 @@ npm run lint             # ESLint
 npm run format           # Prettier (write); `format:check` for CI
 npm run typecheck        # tsc 7 (strict): root project + DOM-free packages/core
 npm run test             # Vitest unit tests (includes the CSP build test)
+npm run test:e2e         # build, then Playwright + axe end-to-end tests (Chromium)
 npm run i18n:check       # key, placeholder, and non-empty parity of locales/en.json and locales/ja.json
 npm run license:check    # fails on disallowed or unverified dependency licenses
 npm run notices:generate # regenerates THIRD_PARTY_NOTICES.md and packages/app/public/THIRD_PARTY_NOTICES.md
@@ -38,7 +39,7 @@ npm run changelog:check  # verifies CHANGELOG.md follows §12 / ADR-0002
 npm run check            # lint + format:check + typecheck + test + i18n:check + license:check + notices:check + changelog:check
 ```
 
-The `typescript` package is aliased to `@typescript/typescript6` only because `typescript-eslint` needs the TypeScript 6 API; `@typescript/native` (TypeScript 7) provides `tsc`. E2E tests (Playwright + axe) are added when the first interactive feature lands (M1).
+The `typescript` package is aliased to `@typescript/typescript6` only because `typescript-eslint` needs the TypeScript 6 API; `@typescript/native` (TypeScript 7) provides `tsc`. E2E tests (Playwright + axe, Chromium) live in `tests/e2e/` and run in CI with `npm run test:e2e` (builds first); they include the size-tier performance budgets.
 
 Before declaring any task done, run `npm run check`. Report what you ran and the result. If you could not run something, say so explicitly. Do not claim success without evidence.
 
@@ -52,10 +53,11 @@ packages/app/      Vite + Preact app: UI, i18n wiring, browser adapters.
   src/main.tsx     Thin entry point only (mounts the app). Do NOT add feature code here.
   public/          Static files copied as is (manifest, icon, THIRD_PARTY_NOTICES.md).
 packages/schema/   (planned, M2) JSON Schema adapter and $ref graph.
-packages/workers/  (planned, M1) Web Worker entry points and the typed RPC layer.
+packages/workers/  Document worker (source text, parse index, tree expansion) and its typed client.
 packages/viz/      (planned, M3) Layout math for treemap and graphs, DOM-free.
 profiles/<id>/     (planned, M4) Domain profiles (CSAF, SARIF, ...) with PROVENANCE.md.
 locales/           en.json (source of truth), ja.json.
+tests/e2e/         Playwright + axe specs; tests/fixtures/ holds small documents with a README.
 scripts/           Cross-platform Node check scripts and their tests.
 docs/              Implementation plan, ADRs (docs/adr/).
 ```

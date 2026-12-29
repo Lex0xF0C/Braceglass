@@ -1,0 +1,151 @@
+import { expect, test } from '@playwright/test';
+import {
+  cspViolations,
+  editorContent,
+  expectNoAxeViolations,
+  openApp,
+  openFixture,
+  t,
+} from './helpers';
+
+test.describe('Open and read (M1)', () => {
+  test('shows the empty workbench without accessibility or CSP problems', async ({ page }) => {
+    const consoleViolations = await openApp(page);
+    await expect(page.getByText(t('en', 'workspace.empty'))).toBeVisible();
+    await expect(editorContent(page)).toBeVisible();
+    await expectNoAxeViolations(page);
+    expect(await cspViolations(page)).toEqual([]);
+    expect(consoleViolations).toEqual([]);
+  });
+
+  test('opens a file, lists warnings, and syncs tree, breadcrumb, and editor', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
+    await expect(page.getByTestId('tier')).toHaveText(t('en', 'tier.full'));
+
+    // Warnings: duplicate key and unsafe integer.
+    await expect(page.getByRole('tab', { name: /Problems/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(
+      page.getByText(t('en', 'diagnostic.strict.duplicate-key', { key: 'name' })),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        t('en', 'diagnostic.strict.unsafe-integer', { value: '12345678901234567890' }),
+      ),
+    ).toBeVisible();
+
+    // Tree: root expanded with one member.
+    const tree = page.getByRole('tree', { name: t('en', 'tree.label') });
+    await expect(tree.getByRole('treeitem')).toHaveCount(2);
+    const store = tree.getByRole('treeitem', { name: /store/ });
+    await store.click();
+    await expect(page.getByTestId('pointer')).toHaveText('/store');
+
+    // Keyboard: expand, move to the first child.
+    await store.press('ArrowRight');
+    await expect(store).toHaveAttribute('aria-expanded', 'true');
+    await store.press('ArrowDown');
+    await expect(page.getByTestId('pointer')).toHaveText('/store/name');
+    await expect(page.getByTestId('jsonpath')).toHaveText("$['store']['name']");
+
+    // Choosing a problem reveals its node.
+    await page.getByText(t('en', 'diagnostic.strict.duplicate-key', { key: 'name' })).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/store/name');
+
+    await expectNoAxeViolations(page);
+    expect(await cspViolations(page)).toEqual([]);
+  });
+
+  test('moves the breadcrumb with the editor caret', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    await expect(page.getByRole('tree').getByRole('treeitem')).toHaveCount(2);
+    await editorContent(page).getByText('"fiction"').click();
+    await expect(page.getByTestId('pointer')).toHaveText('/store/books/0/tags/0');
+    await expect(page.getByRole('treeitem', { name: /fiction/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  test('re-parses while typing and formats, minifies, and sorts keys', async ({ page }) => {
+    await openApp(page);
+    const content = editorContent(page);
+    await content.click();
+    await page.keyboard.type('{"b": [1, 2], "a": {}}');
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
+    await expect(page.getByRole('tree').getByRole('treeitem')).toHaveCount(3);
+
+    await page.getByRole('button', { name: t('en', 'toolbar.sortKeys') }).click();
+    await expect(content).toContainText('"a": {}');
+    await expect(page.getByText(t('en', 'notice.sorted'))).toBeVisible();
+    await page.getByRole('button', { name: t('en', 'toolbar.minify') }).click();
+    await expect(content).toHaveText('{"a":{},"b":[1,2]}');
+    await page.getByRole('button', { name: t('en', 'toolbar.format') }).click();
+    await expect(content.locator('.cm-line')).toHaveCount(7);
+  });
+
+  test('labels JSONC and JSON Lines and keeps comments visible as warnings', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'comments.jsonc');
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.jsonc'));
+    await expect(page.getByText(t('en', 'diagnostic.strict.comment')).first()).toBeVisible();
+    await page.getByRole('button', { name: t('en', 'toolbar.format') }).click();
+    await expect(page.getByText(t('en', 'notice.formatted.commentsRemoved'))).toBeVisible();
+
+    await openFixture(page, 'records.jsonl');
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.jsonl'));
+    await expect(page.getByRole('tree').getByRole('treeitem').first()).toContainText(
+      t('en', 'tree.records'),
+    );
+    await expect(page.getByRole('tree').getByRole('treeitem')).toHaveCount(4);
+  });
+
+  test('reports a syntax error with its line and column', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'broken.json');
+    await expect(page.getByText(t('en', 'tree.syntaxError'))).toBeVisible();
+    await expect(
+      page.getByText(t('en', 'diagnostic.syntax.expected-colon', { token: '2' })),
+    ).toBeVisible();
+    await expect(
+      page.getByText(t('en', 'problems.location', { line: 3, column: 7 })),
+    ).toBeVisible();
+  });
+
+  test('reports a byte order mark, lone surrogates, and noncharacters', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'surrogates.json');
+    await expect(page.getByText(t('en', 'diagnostic.strict.bom'))).toBeVisible();
+    await expect(page.getByText(t('en', 'diagnostic.strict.lone-surrogate'))).toBeVisible();
+    await expect(page.getByText(t('en', 'diagnostic.strict.noncharacter'))).toBeVisible();
+  });
+
+  test('shows statistics', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    await page.getByRole('tab', { name: t('en', 'panel.stats') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('table', { name: t('en', 'stats.topKeys') })).toBeVisible();
+    await expect(panel.getByText(t('en', 'stats.maxDepth'))).toBeVisible();
+    await panel.getByRole('button', { name: '/store/books', exact: true }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/store/books');
+    await expectNoAxeViolations(page);
+  });
+
+  test('works in Japanese', async ({ page }) => {
+    await openApp(page, 'ja');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByText(t('ja', 'workspace.empty'))).toBeVisible();
+    await openFixture(page, 'sample.json');
+    await expect(page.getByTestId('tier')).toHaveText(t('ja', 'tier.full'));
+    await expect(
+      page.getByText(t('ja', 'diagnostic.strict.duplicate-key', { key: 'name' })),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});

@@ -55,17 +55,17 @@ GitHub Pages constraints:
 
 ## Dependencies
 
-| Library                                  | License               | Role                                                   | Decision                                        |
-| ---------------------------------------- | --------------------- | ------------------------------------------------------ | ----------------------------------------------- |
-| preact (+ @preact/signals)               | MIT                   | UI                                                     | Adopted (same version as XMLens)                |
-| CodeMirror 6 incl. @codemirror/lang-json | MIT                   | Editor                                                 | Adopted (M1)                                    |
-| Own parser (`packages/core`, ADR-0003)   | MIT (this repository) | Parsing with offsets, JSONC, JSON Lines, strict checks | Adopted in M1 instead of jsonc-parser           |
-| jsonc-parser, @humanwhocodes/momoa       | MIT, Apache-2.0       | Tolerant parsing / AST with positions                  | Not used (ADR-0003)                             |
-| @cfworker/json-schema                    | MIT                   | JSON Schema validation (draft-04 to 2020-12)           | First choice: no eval, no runtime dependencies  |
-| @hyperjump/json-schema                   | MIT                   | Validation and linting                                 | Runner-up (10 runtime dependencies)             |
-| ajv                                      | MIT                   | Validation                                             | Excluded: `new Function` conflicts with the CSP |
-| json-p3                                  | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Candidate: no runtime dependencies              |
-| jsondiffpatch                            | MIT                   | Structural diff                                        | Optional; try a pointer-based diff first        |
+| Library                                                      | License               | Role                                                   | Decision                                                                                                  |
+| ------------------------------------------------------------ | --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| preact (+ @preact/signals)                                   | MIT                   | UI                                                     | Adopted (same version as XMLens)                                                                          |
+| CodeMirror 6 (state, view, commands, language, lint, search) | MIT                   | Editor                                                 | Adopted in M1; JSON highlighting by a stream tokenizer, so `@codemirror/lang-json` is not used (ADR-0004) |
+| Own parser (`packages/core`, ADR-0003)                       | MIT (this repository) | Parsing with offsets, JSONC, JSON Lines, strict checks | Adopted in M1 instead of jsonc-parser                                                                     |
+| jsonc-parser, @humanwhocodes/momoa                           | MIT, Apache-2.0       | Tolerant parsing / AST with positions                  | Not used (ADR-0003)                                                                                       |
+| @cfworker/json-schema                                        | MIT                   | JSON Schema validation (draft-04 to 2020-12)           | First choice: no eval, no runtime dependencies                                                            |
+| @hyperjump/json-schema                                       | MIT                   | Validation and linting                                 | Runner-up (10 runtime dependencies)                                                                       |
+| ajv                                                          | MIT                   | Validation                                             | Excluded: `new Function` conflicts with the CSP                                                           |
+| json-p3                                                      | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Candidate: no runtime dependencies                                                                        |
+| jsondiffpatch                                                | MIT                   | Structural diff                                        | Optional; try a pointer-based diff first                                                                  |
 
 Published versions and gzipped sizes are checked with `npm view` and a trial build before each dependency is added; anything above 100 KB gzipped is held for review.
 
@@ -74,7 +74,7 @@ Published versions and gzipped sizes are checked with `npm view` and a trial bui
 Each milestone ends when its completion condition is met; there are no dates.
 
 - **M0 Foundation:** port build, CSP, CI, license / i18n / changelog checks, and Pages deployment from XMLens; write `AGENTS.md` and ADR-0001. Done when `npm run check` passes and an empty screen loads under the sub-path.
-- **M1 Open and read (P0):** parsing with offsets, editor, strict checks, tree view, pointer breadcrumb, statistics, size tiers and workers, offline support. Done when processing time and memory are measured on large real data and the tier thresholds are set.
+- **M1 Open and read (P0):** parsing with offsets, editor, strict checks, tree view, pointer breadcrumb, statistics, size tiers and workers, offline support. Done when processing time and memory are measured on large real data and the tier thresholds are set. Measurements and thresholds: [`docs/performance.md`](./performance.md).
 - **M2 Investigate (P1, first half):** JSONPath, JSON Schema validation, shape summary; compare @cfworker and @hyperjump on the official test suite and record it in an ADR. Done when RFC 9535 compliance-suite and JSON-Schema-Test-Suite results are published.
 - **M3 See and compare (P1, second half):** treemap, structural diff and JSON Patch, table view and CSV, schema reference graph; table alternatives for every chart; E2E and axe in English and Japanese. Done when all P1 features work by keyboard in both languages.
 - **v1 release:** confirm the name, finish README (en/ja) and About.
@@ -87,5 +87,5 @@ Each milestone ends when its completion condition is met; there are no dates.
 - **Validator accuracy:** how much of the official test suite @cfworker/json-schema passes is unverified; unsupported items are shown in the UI.
 - **Error locations:** validators return value pointers; map them to editor offsets with a pointer → offset table. Duplicate keys make a pointer ambiguous, so a display rule is needed.
 - **Bundled schemas:** redistribution terms for CSAF, SARIF, and others are unverified; users load them until checked.
-- **Large-file limits:** browser memory and worker transfer cost set the real limits; thresholds are measured in M1.
+- **Large-file limits:** measured in M1 ([`docs/performance.md`](./performance.md)): editable up to 8 MiB, read-only editor up to 48 MiB, tree only up to 128 MiB. Worker memory grows with the number of values, not only the file size.
 - **Development environment:** Claude Code only (decided 2026-12-22). XMLens rules for Google AI Studio are not carried over.

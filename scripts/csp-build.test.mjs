@@ -35,7 +35,10 @@ describe('dev/prod CSP separation (ADR-0001)', () => {
     try {
       const prodConfig = createBraceglassViteConfig({ command: 'build' });
       expect(prodConfig.html).toBeUndefined();
-      expect(prodConfig.plugins ?? []).toEqual([]);
+      // Production builds carry only the offline service worker plugin (ADR-0004), never the dev CSP one.
+      expect((prodConfig.plugins ?? []).map((plugin) => plugin.name)).toEqual([
+        'braceglass-offline-sw',
+      ]);
 
       await viteBuild({
         ...prodConfig,

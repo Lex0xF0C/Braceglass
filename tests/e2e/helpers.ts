@@ -1,0 +1,74 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import enCatalog from '../../locales/en.json' with { type: 'json' };
+import jaCatalog from '../../locales/ja.json' with { type: 'json' };
+
+export type LocaleCode = 'en' | 'ja';
+export type MessageKey = keyof typeof enCatalog;
+
+const CATALOGS: Readonly<Record<LocaleCode, Readonly<Record<string, string>>>> = {
+  en: enCatalog,
+  ja: jaCatalog,
+};
+
+/** Same placeholder rules as `formatMessage` in packages/core. */
+export function t(
+  locale: LocaleCode,
+  key: MessageKey,
+  params?: Readonly<Record<string, string | number>>,
+): string {
+  const template = CATALOGS[locale][key] ?? enCatalog[key];
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const value = params?.[name];
+    return value === undefined ? whole : String(value);
+  });
+}
+
+export function fixture(name: string): string {
+  return fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
+}
+
+/** Opens the app with a fixed UI language and collects CSP violations. */
+export async function openApp(page: Page, locale: LocaleCode = 'en'): Promise<string[]> {
+  const violations: string[] = [];
+  await page.addInitScript((lang) => {
+    Object.defineProperty(navigator, 'languages', { get: () => [lang] });
+    document.addEventListener('securitypolicyviolation', (event) => {
+      (window as unknown as { __csp?: string[] }).__csp ??= [];
+      (window as unknown as { __csp: string[] }).__csp.push(
+        `${event.violatedDirective} ${event.blockedURI}`,
+      );
+    });
+  }, locale);
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /Content Security Policy/i.test(message.text())) {
+      violations.push(message.text());
+    }
+  });
+  await page.goto('./');
+  await expect(page.locator('.titlebar-name')).toHaveText('Braceglass');
+  return violations;
+}
+
+export async function cspViolations(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
+}
+
+export async function openFixture(page: Page, name: string): Promise<void> {
+  await page.getByTestId('file-input').setInputFiles(fixture(name));
+}
+
+export async function expectNoAxeViolations(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+    .analyze();
+  expect(
+    results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+  ).toEqual([]);
+}
+
+/** The editor's text, read from CodeMirror's DOM lines (only the rendered part for big files). */
+export function editorContent(page: Page) {
+  return page.getByTestId('editor').locator('.cm-content');
+}

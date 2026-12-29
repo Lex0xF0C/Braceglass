@@ -1,0 +1,344 @@
+/**
+ * Document engine: owns the source text, the parse index, and the tree expansion state. It runs in
+ * the document worker, and is plain TypeScript so that it can be unit tested without a browser.
+ */
+
+import {
+  NO_KEY,
+  NodeKind,
+  analyzeJson,
+  computeLineStarts,
+  computeStats,
+  indexInParent,
+  isContainer,
+  keyOf,
+  nodeAtOffset,
+  nodeDepth,
+  nodeJsonPath,
+  nodePointer,
+  offsetToLineColumn,
+  resolvePointer,
+  scalarPreview,
+  serializeJson,
+  type Diagnostic,
+  type FormatHint,
+  type JsonIndex,
+} from '@braceglass/core';
+import type {
+  DocumentInput,
+  LocatedDiagnostic,
+  NodeLocation,
+  OpenSummary,
+  PathStep,
+  TreeRow,
+  TreeWindow,
+} from './protocol';
+
+const MAX_LABEL = 200;
+const MAX_RESTORED_EXPANSIONS = 500;
+
+function now(): number {
+  return globalThis.performance ? globalThis.performance.now() : Date.now();
+}
+
+/** Decodes UTF-8 bytes, keeping a BOM so that the parser can report it. */
+export function decodeUtf8(bytes: ArrayBuffer): { text: string; invalidUtf8: boolean } {
+  try {
+    return {
+      text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes),
+      invalidUtf8: false,
+    };
+  } catch {
+    return {
+      text: new TextDecoder('utf-8', { fatal: false, ignoreBOM: true }).decode(bytes),
+      invalidUtf8: true,
+    };
+  }
+}
+
+function shorten(text: string): string {
+  return text.length > MAX_LABEL ? `${text.slice(0, MAX_LABEL - 1)}…` : text;
+}
+
+export class DocumentEngine {
+  private source = '';
+  private index: JsonIndex | null = null;
+  private lineStarts: Uint32Array = new Uint32Array([0]);
+  private readonly expanded = new Set<number>();
+  /** Prefix sums of the children's visible row counts, for expanded containers. */
+  private readonly prefix = new Map<number, Uint32Array>();
+
+  open(input: DocumentInput, hint: FormatHint): OpenSummary {
+    const t0 = now();
+    let invalidUtf8 = false;
+    let text: string;
+    if (input.type === 'bytes') {
+      const decoded = decodeUtf8(input.bytes);
+      text = decoded.text;
+      invalidUtf8 = decoded.invalidUtf8;
+    } else {
+      text = input.text;
+    }
+    const t1 = now();
+    const previousPointers = this.expandedPointers();
+    const result = analyzeJson(text, { format: hint });
+    const t2 = now();
+    this.source = text;
+    this.lineStarts = computeLineStarts(text);
+    this.expanded.clear();
+    this.prefix.clear();
+    const locate = (diagnostics: readonly Diagnostic[]): LocatedDiagnostic[] =>
+      diagnostics.map((d) => ({ ...d, ...offsetToLineColumn(this.lineStarts, d.range.start) }));
+    const base = {
+      format: result.format,
+      length: text.length,
+      lineCount: this.lineStarts.length,
+      hasBom: result.hasBom,
+      invalidUtf8,
+      diagnostics: locate(result.diagnostics),
+      diagnosticCounts: result.diagnosticCounts,
+    };
+    if (!result.ok) {
+      this.index = null;
+      return {
+        ...base,
+        ok: false,
+        timings: { decodeMs: t1 - t0, parseMs: t2 - t1, statsMs: 0 },
+      };
+    }
+    const index = result.index;
+    this.index = index;
+    const stats = computeStats(index, text);
+    const t3 = now();
+    this.expand(index.root);
+    for (const pointer of previousPointers) {
+      const id = resolvePointer(index, text, pointer);
+      if (id !== null) {
+        this.expand(id);
+      }
+    }
+    return {
+      ...base,
+      ok: true,
+      stats,
+      nodeCount: index.count,
+      visibleRows: this.visibleSize(index.root),
+      timings: { decodeMs: t1 - t0, parseMs: t2 - t1, statsMs: t3 - t2 },
+    };
+  }
+
+  get hasIndex(): boolean {
+    return this.index !== null;
+  }
+
+  private expandedPointers(): string[] {
+    const index = this.index;
+    if (!index) {
+      return [];
+    }
+    return [...this.expanded]
+      .filter((id) => id !== index.root)
+      .slice(0, MAX_RESTORED_EXPANSIONS)
+      .map((id) => nodePointer(index, this.source, id));
+  }
+
+  private expand(id: number): void {
+    const index = this.index;
+    if (!index || !isContainer(index, id) || (index.childCount[id] ?? 0) === 0) {
+      return;
+    }
+    this.expanded.add(id);
+    this.invalidate(id);
+  }
+
+  /** Drops cached prefix sums of `id` and its ancestors, whose row counts change. */
+  private invalidate(id: number): void {
+    const index = this.index;
+    let current = id;
+    while (index && current >= 0) {
+      this.prefix.delete(current);
+      current = index.parent[current] ?? -1;
+    }
+  }
+
+  private visibleSize(id: number): number {
+    if (!this.expanded.has(id)) {
+      return 1;
+    }
+    const sums = this.prefixOf(id);
+    return 1 + (sums[sums.length - 1] ?? 0);
+  }
+
+  private prefixOf(id: number): Uint32Array {
+    const cached = this.prefix.get(id);
+    if (cached) {
+      return cached;
+    }
+    const index = this.index;
+    const count = index ? (index.childCount[id] ?? 0) : 0;
+    const first = index ? (index.childStart[id] ?? 0) : 0;
+    const sums = new Uint32Array(count + 1);
+    for (let k = 0; k < count; k += 1) {
+      const child = index?.children[first + k] ?? 0;
+      sums[k + 1] = (sums[k] ?? 0) + this.visibleSize(child);
+    }
+    this.prefix.set(id, sums);
+    return sums;
+  }
+
+  toggle(id: number, expand: boolean): number {
+    const index = this.index;
+    if (!index) {
+      return 0;
+    }
+    if (expand) {
+      this.expand(id);
+    } else if (this.expanded.delete(id)) {
+      this.invalidate(id);
+    }
+    return this.visibleSize(index.root);
+  }
+
+  /** Node shown at visible row `position` (0 is the root), or -1. */
+  private nodeAtRow(position: number): number {
+    const index = this.index;
+    if (!index || position < 0 || position >= this.visibleSize(index.root)) {
+      return -1;
+    }
+    let node = index.root;
+    let remaining = position;
+    while (remaining > 0) {
+      remaining -= 1;
+      const sums = this.prefixOf(node);
+      // Last child k with sums[k] <= remaining.
+      let lo = 0;
+      let hi = sums.length - 2;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >>> 1;
+        if ((sums[mid] ?? 0) <= remaining) {
+          lo = mid;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      const child = index.children[(index.childStart[node] ?? 0) + lo] ?? 0;
+      remaining -= sums[lo] ?? 0;
+      node = child;
+    }
+    return node;
+  }
+
+  /** Visible row of `id`; its ancestors must be expanded. */
+  private rowOf(id: number): number {
+    const index = this.index;
+    if (!index) {
+      return -1;
+    }
+    let row = 0;
+    let current = id;
+    while ((index.parent[current] ?? -1) >= 0) {
+      const parent = index.parent[current] ?? -1;
+      row += 1 + (this.prefixOf(parent)[indexInParent(index, current)] ?? 0);
+      current = parent;
+    }
+    return row;
+  }
+
+  private row(id: number): TreeRow {
+    const index = this.index as JsonIndex;
+    const parent = index.parent[id] ?? -1;
+    const kind = (index.kind[id] ?? NodeKind.Null) as NodeKind;
+    const position = indexInParent(index, id);
+    const key = keyOf(index, this.source, id);
+    return {
+      id,
+      parent,
+      level: nodeDepth(index, id) + 1,
+      kind,
+      key: key === null ? null : shorten(key),
+      index: parent >= 0 && index.kind[parent] === NodeKind.Array ? position : null,
+      preview: isContainer(index, id) ? '' : scalarPreview(index, this.source, id, MAX_LABEL),
+      childCount: isContainer(index, id) ? (index.childCount[id] ?? 0) : 0,
+      expanded: this.expanded.has(id),
+      posInSet: parent >= 0 ? position + 1 : 1,
+      setSize: parent >= 0 ? (index.childCount[parent] ?? 1) : 1,
+    };
+  }
+
+  window(start: number, count: number): TreeWindow {
+    const index = this.index;
+    if (!index) {
+      return { start: 0, rows: [], visibleRows: 0 };
+    }
+    const total = this.visibleSize(index.root);
+    const from = Math.max(0, Math.min(start, total));
+    const to = Math.min(total, from + Math.max(0, count));
+    const rows: TreeRow[] = [];
+    for (let position = from; position < to; position += 1) {
+      rows.push(this.row(this.nodeAtRow(position)));
+    }
+    return { start: from, rows, visibleRows: total };
+  }
+
+  private location(id: number, reveal: boolean): NodeLocation | null {
+    const index = this.index;
+    if (!index || id < 0 || id >= index.count) {
+      return null;
+    }
+    const chain: number[] = [];
+    for (let current = id; current >= 0; current = index.parent[current] ?? -1) {
+      chain.push(current);
+    }
+    chain.reverse();
+    if (reveal) {
+      for (const ancestor of chain.slice(0, -1)) {
+        if (!this.expanded.has(ancestor)) {
+          this.expand(ancestor);
+        }
+      }
+    }
+    const path: PathStep[] = chain.map((node) => {
+      const parent = index.parent[node] ?? -1;
+      if (parent < 0) {
+        return { id: node, label: '', isIndex: false };
+      }
+      if (index.kind[parent] === NodeKind.Array) {
+        return { id: node, label: String(indexInParent(index, node)), isIndex: true };
+      }
+      return { id: node, label: shorten(keyOf(index, this.source, node) ?? ''), isIndex: false };
+    });
+    const ks = index.keyStart[id] ?? NO_KEY;
+    const visible = chain.slice(0, -1).every((ancestor) => this.expanded.has(ancestor));
+    return {
+      id,
+      pointer: nodePointer(index, this.source, id),
+      jsonPath: nodeJsonPath(index, this.source, id),
+      start: index.start[id] ?? 0,
+      end: index.end[id] ?? 0,
+      keyStart: ks === NO_KEY ? null : ks,
+      path,
+      row: visible ? this.rowOf(id) : -1,
+      visibleRows: this.visibleSize(index.root),
+    };
+  }
+
+  locateOffset(offset: number, reveal: boolean): NodeLocation | null {
+    return this.index ? this.location(nodeAtOffset(this.index, offset), reveal) : null;
+  }
+
+  locateNode(id: number, reveal: boolean): NodeLocation | null {
+    return this.location(id, reveal);
+  }
+
+  locatePointer(pointer: string, reveal: boolean): NodeLocation | null {
+    if (!this.index) {
+      return null;
+    }
+    const id = resolvePointer(this.index, this.source, pointer);
+    return id === null ? null : this.location(id, reveal);
+  }
+
+  serialize(indent: number, sortKeys: boolean): string | null {
+    return this.index ? serializeJson(this.index, this.source, { indent, sortKeys }) : null;
+  }
+}
