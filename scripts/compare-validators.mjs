@@ -90,7 +90,7 @@ async function cfworker() {
       dereference(schema, lookup, new URL(MAIN_URI));
       if (!assertFormat) {
         for (const name of Object.keys(formats)) {
-          delete format[name];
+          Reflect.deleteProperty(format, name);
         }
       }
       try {
@@ -109,6 +109,11 @@ async function hyperjump() {
       `@hyperjump/json-schema/draft-${draft.name === '7' ? '07' : draft.name === '4' ? '04' : draft.name}`
     );
   }
+  // Format checkers are registered by this module (README: "Format validation").
+  const formatsLoaded = await import('@hyperjump/json-schema/formats').then(
+    () => true,
+    () => false,
+  );
   const experimental = await import('@hyperjump/json-schema/experimental').catch(() => ({}));
   const setFormat =
     typeof experimental.setShouldValidateFormat === 'function'
@@ -116,7 +121,11 @@ async function hyperjump() {
       : typeof modules['2020-12'].setShouldValidateFormat === 'function'
         ? modules['2020-12'].setShouldValidateFormat
         : null;
-  console.log(`hyperjump format switch: ${setFormat ? 'setShouldValidateFormat' : 'none found'}`);
+  const formatNote = `hyperjump formats module: ${formatsLoaded ? 'loaded' : 'missing'}; switch: ${setFormat ? 'setShouldValidateFormat' : 'none found'}`;
+  console.log(formatNote);
+  if (process.env.GITHUB_ACTIONS) {
+    console.log(`::notice title=Validator comparison::${formatNote}`);
+  }
   let counter = 0;
   return {
     name: '@hyperjump/json-schema',

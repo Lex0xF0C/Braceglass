@@ -97,7 +97,7 @@ function withFormats<T>(assert: boolean, run: () => T): T {
   if (!assert) {
     for (const name of Object.keys(FORMATS)) {
       // The table is shared module state; it is restored in `finally`.
-      delete formatTable[name];
+      Reflect.deleteProperty(formatTable, name);
     }
   }
   try {
