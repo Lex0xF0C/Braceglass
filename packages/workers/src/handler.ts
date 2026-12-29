@@ -28,5 +28,11 @@ export function handleRequest(engine: DocumentEngine, request: WorkerRequest): W
       return { op: 'diff', outcome: engine.diff(request.options) };
     case 'diffPatch':
       return { op: 'diffPatch', text: engine.diffPatch() };
+    case 'tableCandidates':
+      return { op: 'tableCandidates', candidates: engine.tableCandidates() };
+    case 'table':
+      return { op: 'table', outcome: engine.table(request.options) };
+    case 'tableCsv':
+      return { op: 'tableCsv', text: engine.tableCsv(request.options) };
   }
 }

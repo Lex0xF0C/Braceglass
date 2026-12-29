@@ -5,7 +5,9 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+### Added
+
+- **Table view and CSV (M3):** a Table tab shows an array of objects with one row per item and one column per member name (in order of first appearance; items that are not objects go in a value column). Arrays with mostly object items are offered in a list, and any other array can be shown from the selected value. Rows come 100 at a time; the row number reveals the item. The whole table can be saved as CSV (RFC 4180, CRLF), by default with protection against spreadsheet formulas and a byte order mark. `packages/core/src/table.ts` builds the columns and the CSV in the worker.
 
 ## [DEV-0010] - 2026-12-29
 

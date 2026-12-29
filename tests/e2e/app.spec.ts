@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   cspViolations,
+  downloadedText,
   editorContent,
   expectNoAxeViolations,
   fixture,
@@ -273,16 +274,47 @@ test.describe('Open and read (M1)', () => {
     await panel.getByRole('button', { name: t('en', 'diff.export') }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('people.patch.json');
-    const stream = await file.createReadStream();
-    let text = '';
-    for await (const chunk of stream) {
-      text += String(chunk);
-    }
-    const patch = JSON.parse(text) as { op: string; path: string; from?: string }[];
+    const patch = JSON.parse(await downloadedText(file)) as {
+      op: string;
+      path: string;
+      from?: string;
+    }[];
     expect(patch.map((op) => op.op)).toEqual(['move', 'add', 'replace', 'replace']);
     expect(patch[0]).toEqual({ op: 'move', from: '/people/1', path: '/people/0' });
     await expect(page.getByRole('status').first()).toHaveText(
       t('en', 'notice.patchSaved', { name: 'people.patch.json' }),
+    );
+  });
+
+  test('shows an array of objects as a table and saves it as CSV', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'people.json');
+    await page.getByRole('tab', { name: t('en', 'panel.table') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(
+      t('en', 'table.rows', { from: 1, to: 2, total: 2 }),
+    );
+    const table = panel.getByRole('table', {
+      name: t('en', 'table.caption', { pointer: '/people', items: 2 }),
+    });
+    await expect(table.getByRole('columnheader')).toHaveText([
+      t('en', 'table.index'),
+      'name',
+      'age',
+      'email',
+    ]);
+    await expect(table.getByRole('row')).toHaveCount(3);
+    await expect(table.getByRole('row').nth(2)).toContainText('not-an-email');
+    await table.getByRole('button', { name: t('en', 'table.reveal', { index: 1 }) }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/people/1');
+    await expectNoAxeViolations(page);
+
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'table.export') }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('people.csv');
+    expect(await downloadedText(file)).toBe(
+      '\ufeffname,age,email\r\nAnn,30,ann@example.org\r\nBo,x,not-an-email\r\n',
     );
   });
 

@@ -4,7 +4,7 @@
  * request starts a fresh one.
  */
 
-import type { FormatHint, ShapeSummary } from '@braceglass/core';
+import type { FormatHint, ShapeSummary, TableCandidate } from '@braceglass/core';
 import type {
   DiffOutcome,
   DiffRequestOptions,
@@ -12,6 +12,9 @@ import type {
   NodeLocation,
   OpenSummary,
   QueryOutcome,
+  TableCsvOptions,
+  TableOutcome,
+  TableRequestOptions,
   ValidateRequestOptions,
   ValidationOutcome,
   TreeWindow,
@@ -220,6 +223,33 @@ export class DocumentClient {
   async diffPatch(): Promise<string | null> {
     const result = await this.send({ op: 'diffPatch' }, this.openTimeoutMs);
     if (result.op !== 'diffPatch') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.text;
+  }
+
+  /** Arrays of objects that can be shown as a table, or `null` without a parsed document. */
+  async tableCandidates(): Promise<readonly TableCandidate[] | null> {
+    const result = await this.send({ op: 'tableCandidates' }, this.openTimeoutMs);
+    if (result.op !== 'tableCandidates') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.candidates;
+  }
+
+  /** One page of the table view of an array. */
+  async table(options: TableRequestOptions): Promise<TableOutcome> {
+    const result = await this.send({ op: 'table', options }, this.openTimeoutMs);
+    if (result.op !== 'table') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
+  }
+
+  /** The whole table of an array as CSV. */
+  async tableCsv(options: TableCsvOptions): Promise<string | null> {
+    const result = await this.send({ op: 'tableCsv', options }, this.openTimeoutMs);
+    if (result.op !== 'tableCsv') {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.text;

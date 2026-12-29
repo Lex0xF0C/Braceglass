@@ -25,6 +25,12 @@ import {
   resolvePointer,
   scalarPreview,
   serializeJson,
+  cellText,
+  tableArrayFor,
+  tableCandidates,
+  tableCsv,
+  tableLayout,
+  tableRows,
   type Diagnostic,
   type FormatHint,
   toJsValue,
@@ -32,6 +38,8 @@ import {
   type DiffChange,
   type JsonIndex,
   type ShapeSummary,
+  type TableCandidate,
+  type TableLayout,
 } from '@braceglass/core';
 import {
   detectDraft,
@@ -54,6 +62,10 @@ import type {
   QueryHit,
   QueryOutcome,
   LocatedIssue,
+  TableCellView,
+  TableCsvOptions,
+  TableOutcome,
+  TableRequestOptions,
   ValidateRequestOptions,
   ValidationOutcome,
   TreeRow,
@@ -97,6 +109,8 @@ export class DocumentEngine {
   /** Shape summary of the current document, computed on first request. */
   private shapeCache: ShapeSummary | null = null;
   private format: DetectedFormat = 'json';
+  /** Table layouts by array id, for paging without recomputing the columns. */
+  private readonly layouts = new Map<number, TableLayout>();
   /** Last comparison, kept for the JSON Patch export. */
   private comparison: {
     readonly right: JsonIndex;
@@ -125,6 +139,7 @@ export class DocumentEngine {
     this.prefix.clear();
     this.shapeCache = null;
     this.comparison = null;
+    this.layouts.clear();
     this.format = result.format;
     const locate = (diagnostics: readonly Diagnostic[]): LocatedDiagnostic[] =>
       diagnostics.map((d) => ({ ...d, ...offsetToLineColumn(this.lineStarts, d.range.start) }));
@@ -612,6 +627,86 @@ export class DocumentEngine {
     return comparison
       ? formatJsonPatch(comparison.changes, comparison.right, comparison.source)
       : null;
+  }
+
+  tableCandidates(): readonly TableCandidate[] | null {
+    return this.index ? tableCandidates(this.index, this.source) : null;
+  }
+
+  private layoutFor(pointer: string): TableLayout | null {
+    const index = this.index;
+    if (!index) {
+      return null;
+    }
+    const node = resolvePointer(index, this.source, pointer);
+    const id = node === null ? -1 : tableArrayFor(index, node);
+    if (id < 0) {
+      return null;
+    }
+    let layout = this.layouts.get(id);
+    if (!layout) {
+      layout = tableLayout(index, this.source, id);
+      this.layouts.set(id, layout);
+    }
+    return layout;
+  }
+
+  private cellView(id: number): TableCellView {
+    const index = this.index as JsonIndex;
+    const kind = (index.kind[id] ?? NodeKind.Null) as NodeKind;
+    const container = isContainer(index, id);
+    return {
+      kind,
+      text: container ? '' : shorten(cellText(index, this.source, id)),
+      childCount: container ? (index.childCount[id] ?? 0) : 0,
+    };
+  }
+
+  /** One page of the table view of the array at (or around) `options.pointer`. */
+  table(options: TableRequestOptions): TableOutcome {
+    const index = this.index;
+    if (!index) {
+      return { ok: false, reason: 'no-document' };
+    }
+    const layout = this.layoutFor(options.pointer);
+    if (!layout) {
+      return { ok: false, reason: 'no-array' };
+    }
+    const columns = layout.columns.slice(0, Math.max(0, options.maxColumns));
+    const offset = Math.max(0, Math.min(options.offset, Math.max(0, layout.items - 1)));
+    const pointer = nodePointer(index, this.source, layout.id);
+    const rows = tableRows(index, this.source, layout, columns, offset, options.limit).map(
+      (row, position) => ({
+        index: offset + position,
+        pointer: `${pointer}/${offset + position}`,
+        cells: row.cells.map((cell) => (cell < 0 ? null : this.cellView(cell))),
+        value: index.kind[row.item] === NodeKind.Object ? null : this.cellView(row.item),
+      }),
+    );
+    return {
+      ok: true,
+      pointer,
+      items: layout.items,
+      objectItems: layout.objectItems,
+      columns,
+      otherColumns: layout.columns.length - columns.length,
+      valueColumn: layout.valueColumn,
+      offset,
+      rows,
+    };
+  }
+
+  /** The whole table of the array at (or around) `options.pointer` as CSV. */
+  tableCsv(options: TableCsvOptions): string | null {
+    const index = this.index;
+    const layout = this.layoutFor(options.pointer);
+    if (!index || !layout) {
+      return null;
+    }
+    return tableCsv(index, this.source, layout, options.valueHeader, {
+      protectFormulas: options.protectFormulas,
+      byteOrderMark: options.byteOrderMark,
+    });
   }
 
   serialize(indent: number, sortKeys: boolean): string | null {

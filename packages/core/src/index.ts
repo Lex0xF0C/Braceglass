@@ -88,4 +88,17 @@ export {
   type StatsOptions,
   type SubtreeSize,
 } from './stats';
+export {
+  cellText,
+  tableArrayFor,
+  tableCandidates,
+  tableCsv,
+  tableLayout,
+  tableRows,
+  type CsvOptions,
+  type TableCandidate,
+  type TableColumn,
+  type TableLayout,
+  type TableRowIds,
+} from './table';
 export { toJsValue, type JsonValue } from './value';
