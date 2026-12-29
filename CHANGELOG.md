@@ -5,6 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0008] - 2026-12-29
+
+- **Sync:** PR #9
 - **Tool:** Claude Code
 - **Refs:** packages/schema/, packages/workers/, packages/app/src/App.tsx, packages/app/src/panels/SchemaPanel.tsx, packages/app/src/styles.css, package.json, package-lock.json, locales/en.json, locales/ja.json, THIRD_PARTY_NOTICES.md, packages/app/public/THIRD_PARTY_NOTICES.md, scripts/generate-notices.mjs, scripts/generate-notices.test.mjs, scripts/notice-supplements/, scripts/compare-validators.mjs, scripts/vendor-json-schema-suite.mjs, tests/conformance/json-schema/, tests/fixtures/, tests/e2e/app.spec.ts, docs/adr/0006-json-schema-validator.md, docs/conformance.md, docs/IMPLEMENTATION_PLAN.md, AGENTS.md, README.md, README.ja.md
 
