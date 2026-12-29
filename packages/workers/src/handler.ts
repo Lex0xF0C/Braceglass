@@ -24,5 +24,9 @@ export function handleRequest(engine: DocumentEngine, request: WorkerRequest): W
       return { op: 'query', outcome: engine.query(request.text, request.maxHits) };
     case 'validate':
       return { op: 'validate', outcome: engine.validate(request.options) };
+    case 'diff':
+      return { op: 'diff', outcome: engine.diff(request.options) };
+    case 'diffPatch':
+      return { op: 'diffPatch', text: engine.diffPatch() };
   }
 }

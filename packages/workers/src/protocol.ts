@@ -6,6 +6,8 @@
 import type {
   DetectedFormat,
   Diagnostic,
+  DiffCounts,
+  DiffChangeKind,
   DiagnosticCode,
   FormatHint,
   JsonPathErrorCode,
@@ -211,6 +213,61 @@ export type ValidationOutcome =
       readonly detail: string;
     };
 
+/** Each document of a comparison is limited to this length. */
+export const MAX_DIFF_LENGTH = 48 * 1024 * 1024;
+
+export interface DiffRequestOptions {
+  /** The document to compare with (the right side); the open document is the left side. */
+  readonly text: string;
+  readonly hint: FormatHint;
+  /** Member name that identifies array items; empty matches items by position. */
+  readonly arrayKey: string;
+  readonly maxChanges: number;
+}
+
+/** One side of a change: where the value is and a short preview. */
+export interface DiffSide {
+  readonly pointer: string;
+  readonly kind: NodeKind;
+  /** Raw scalar text (shortened); empty for containers. */
+  readonly preview: string;
+  readonly childCount: number;
+  readonly line: number;
+  readonly column: number;
+}
+
+export interface LocatedChange {
+  readonly kind: DiffChangeKind;
+  /** JSON Patch path of the change. */
+  readonly path: string;
+  /** Left-document pointer to reveal for this change. */
+  readonly anchor: string;
+  readonly left: DiffSide | null;
+  readonly right: DiffSide | null;
+}
+
+export type DiffOutcome =
+  | {
+      readonly ok: true;
+      /** Number of changes; only the first `changes.length` are listed. */
+      readonly total: number;
+      readonly counts: DiffCounts;
+      readonly changes: readonly LocatedChange[];
+      readonly keyedArrays: number;
+      readonly positionalFallbacks: number;
+      readonly rightFormat: DetectedFormat;
+      readonly ms: number;
+    }
+  | { readonly ok: false; readonly reason: 'no-document' | 'too-large' | 'budget' }
+  | {
+      readonly ok: false;
+      readonly reason: 'right-syntax';
+      readonly line: number;
+      readonly column: number;
+      readonly messageKey: string;
+      readonly params: Readonly<Record<string, string | number>>;
+    };
+
 export type WorkerRequest =
   | { readonly op: 'open'; readonly input: DocumentInput; readonly hint: FormatHint }
   | { readonly op: 'window'; readonly start: number; readonly count: number }
@@ -221,7 +278,9 @@ export type WorkerRequest =
   | { readonly op: 'serialize'; readonly indent: number; readonly sortKeys: boolean }
   | { readonly op: 'shape' }
   | { readonly op: 'query'; readonly text: string; readonly maxHits: number }
-  | { readonly op: 'validate'; readonly options: ValidateRequestOptions };
+  | { readonly op: 'validate'; readonly options: ValidateRequestOptions }
+  | { readonly op: 'diff'; readonly options: DiffRequestOptions }
+  | { readonly op: 'diffPatch' };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
@@ -231,7 +290,9 @@ export type WorkerResult =
   | { readonly op: 'serialize'; readonly text: string | null }
   | { readonly op: 'shape'; readonly shape: ShapeSummary | null }
   | { readonly op: 'query'; readonly outcome: QueryOutcome }
-  | { readonly op: 'validate'; readonly outcome: ValidationOutcome };
+  | { readonly op: 'validate'; readonly outcome: ValidationOutcome }
+  | { readonly op: 'diff'; readonly outcome: DiffOutcome }
+  | { readonly op: 'diffPatch'; readonly text: string | null };
 
 export interface WorkerEnvelope {
   readonly requestId: number;

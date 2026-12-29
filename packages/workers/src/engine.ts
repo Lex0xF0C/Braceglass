@@ -11,6 +11,8 @@ import {
   computeShape,
   evaluateJsonPath,
   computeStats,
+  diffJson,
+  formatJsonPatch,
   indexInParent,
   isContainer,
   keyOf,
@@ -27,6 +29,7 @@ import {
   type FormatHint,
   toJsValue,
   type DetectedFormat,
+  type DiffChange,
   type JsonIndex,
   type ShapeSummary,
 } from '@braceglass/core';
@@ -40,6 +43,9 @@ import {
   type ValidationIssue,
 } from '@braceglass/schema';
 import type {
+  DiffOutcome,
+  DiffRequestOptions,
+  DiffSide,
   DocumentInput,
   LocatedDiagnostic,
   NodeLocation,
@@ -53,7 +59,7 @@ import type {
   TreeRow,
   TreeWindow,
 } from './protocol';
-import { MAX_VALIDATE_LENGTH } from './protocol';
+import { MAX_DIFF_LENGTH, MAX_VALIDATE_LENGTH } from './protocol';
 
 const MAX_LABEL = 200;
 const MAX_RESTORED_EXPANSIONS = 500;
@@ -91,6 +97,12 @@ export class DocumentEngine {
   /** Shape summary of the current document, computed on first request. */
   private shapeCache: ShapeSummary | null = null;
   private format: DetectedFormat = 'json';
+  /** Last comparison, kept for the JSON Patch export. */
+  private comparison: {
+    readonly right: JsonIndex;
+    readonly source: string;
+    readonly changes: readonly DiffChange[];
+  } | null = null;
 
   open(input: DocumentInput, hint: FormatHint): OpenSummary {
     const t0 = now();
@@ -112,6 +124,7 @@ export class DocumentEngine {
     this.expanded.clear();
     this.prefix.clear();
     this.shapeCache = null;
+    this.comparison = null;
     this.format = result.format;
     const locate = (diagnostics: readonly Diagnostic[]): LocatedDiagnostic[] =>
       diagnostics.map((d) => ({ ...d, ...offsetToLineColumn(this.lineStarts, d.range.start) }));
@@ -522,6 +535,83 @@ export class DocumentEngine {
       uncheckedFormats: coverage.uncheckedFormats,
       ms: now() - t0,
     };
+  }
+
+  /** Compares the open document (left) with `options.text` (right) by JSON Pointer. */
+  diff(options: DiffRequestOptions): DiffOutcome {
+    const index = this.index;
+    this.comparison = null;
+    if (!index) {
+      return { ok: false, reason: 'no-document' };
+    }
+    if (this.source.length > MAX_DIFF_LENGTH || options.text.length > MAX_DIFF_LENGTH) {
+      return { ok: false, reason: 'too-large' };
+    }
+    const t0 = now();
+    const other = analyzeJson(options.text, { format: options.hint });
+    if (!other.ok) {
+      const error = other.diagnostics.find((d) => d.severity === 'error') ?? other.diagnostics[0];
+      return {
+        ok: false,
+        reason: 'right-syntax',
+        ...offsetToLineColumn(computeLineStarts(options.text), error?.range.start ?? 0),
+        messageKey: error?.messageKey ?? 'diagnostic.syntax.unexpected-end',
+        params: error?.params ?? {},
+      };
+    }
+    const result = diffJson(index, this.source, other.index, options.text, {
+      arrayKey: options.arrayKey,
+    });
+    if (!result.ok) {
+      return { ok: false, reason: 'budget' };
+    }
+    this.comparison = { right: other.index, source: options.text, changes: result.changes };
+    const rightLines = computeLineStarts(options.text);
+    const side = (
+      sideIndex: JsonIndex,
+      source: string,
+      lines: Uint32Array,
+      id: number,
+      pointer: string | null,
+    ): DiffSide | null => {
+      if (id < 0 || pointer === null) {
+        return null;
+      }
+      const container = isContainer(sideIndex, id);
+      const ks = sideIndex.keyStart[id] ?? NO_KEY;
+      return {
+        pointer,
+        kind: (sideIndex.kind[id] ?? NodeKind.Null) as NodeKind,
+        preview: container ? '' : scalarPreview(sideIndex, source, id, MAX_LABEL),
+        childCount: container ? (sideIndex.childCount[id] ?? 0) : 0,
+        ...offsetToLineColumn(lines, ks === NO_KEY ? (sideIndex.start[id] ?? 0) : ks),
+      };
+    };
+    const changes = result.changes.slice(0, Math.max(0, options.maxChanges)).map((change) => ({
+      kind: change.kind,
+      path: change.path,
+      anchor: change.leftAnchor,
+      left: side(index, this.source, this.lineStarts, change.leftId, change.leftPointer),
+      right: side(other.index, options.text, rightLines, change.rightId, change.rightPointer),
+    }));
+    return {
+      ok: true,
+      total: result.changes.length,
+      counts: result.counts,
+      changes,
+      keyedArrays: result.keyedArrays,
+      positionalFallbacks: result.positionalFallbacks,
+      rightFormat: other.format,
+      ms: now() - t0,
+    };
+  }
+
+  /** JSON Patch of the last comparison. */
+  diffPatch(): string | null {
+    const comparison = this.comparison;
+    return comparison
+      ? formatJsonPatch(comparison.changes, comparison.right, comparison.source)
+      : null;
   }
 
   serialize(indent: number, sortKeys: boolean): string | null {

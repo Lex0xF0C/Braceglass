@@ -7,6 +7,21 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0010] - 2026-12-29
+
+- **Sync:** PR #11
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/diff.ts, packages/core/src/serialize.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/download.ts, packages/app/src/panels/DiffPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, tests/fixtures/, docs/adr/0007-own-structural-diff.md, docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md
+
+### Added
+
+- **Structural diff and JSON Patch (M3):** a Compare tab opens a second document and compares it with the open one by JSON Pointer in the worker, by position or by a member name that identifies array items (for example `id`). Changes are listed as added, removed, changed, or moved with values and line and column on both sides; a click reveals the value. The changes can be saved as a JSON Patch (RFC 6902). After a first comparison the document is compared again whenever it is parsed. Documents above 48 MiB are not compared.
+- **Diff engine** (`packages/core/src/diff.ts`, ADR-0007): own comparison over the parse index; numbers by exact decimal value, strings after decoding; patch values copied from the source; change and step budgets. `serializeNode` writes one node minified.
+
+### Changed
+
+- **Tabs:** the panel tabs wrap onto a second row when the window is narrow.
+
 ## [DEV-0009] - 2026-12-29
 
 - **Sync:** PR #10

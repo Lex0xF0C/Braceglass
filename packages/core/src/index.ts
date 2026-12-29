@@ -16,6 +16,16 @@ export {
   type MessageParams,
 } from './i18n';
 export { analyzeJson } from './analyze';
+export {
+  canonicalNumber,
+  diffJson,
+  formatJsonPatch,
+  type DiffChange,
+  type DiffChangeKind,
+  type DiffCounts,
+  type DiffOptions,
+  type DiffResult,
+} from './diff';
 export { escapeNormalizedName, formatNormalizedPath, type PathSegment } from './jsonpath';
 export { compileIRegexp } from './iregexp';
 export { computeLineStarts, offsetToLineColumn, type LineColumn } from './lines';
@@ -70,7 +80,7 @@ export {
   type ShapeOptions,
   type ShapeSummary,
 } from './shape';
-export { serializeJson, type SerializeOptions } from './serialize';
+export { serializeJson, serializeNode, type SerializeOptions } from './serialize';
 export {
   computeStats,
   type JsonStats,
