@@ -48,7 +48,7 @@ function applyPatch(document: JsonValue, patch: string): JsonValue {
     }
     const record = parent as Record<string, JsonValue>;
     const value = record[last ?? ''] as JsonValue;
-    delete record[last ?? ''];
+    Reflect.deleteProperty(record, last ?? '');
     return value;
   };
   const put = (pointer: string, value: JsonValue, insert: boolean) => {
