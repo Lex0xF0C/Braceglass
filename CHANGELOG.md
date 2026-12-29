@@ -5,6 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0006] - 2026-12-29
+
+- **Sync:** PR #7
 - **Tool:** Claude Code
 - **Refs:** packages/core/src/shape.ts, packages/core/src/jsonpath.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/ShapePanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, README.md, README.ja.md
 
