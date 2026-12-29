@@ -357,6 +357,48 @@ test.describe('Open and read (M1)', () => {
     expect((await png).suggestedFilename()).toBe('sample-treemap.png');
   });
 
+  test('reads schema references, definitions, and required properties', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('tab', { name: t('en', 'panel.schema') }).click();
+    const panel = page.getByRole('tabpanel');
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    // Reading works without an open document.
+    await panel.getByLabel(t('en', 'schema.view.references')).check();
+    await expect(panel.getByRole('status').last()).toHaveText(
+      t('en', 'schemaMap.referenceSummary', { count: 1, resolved: 1, unresolved: 0 }),
+    );
+    const graph = panel.getByRole('img', { name: /^Reference graph/ });
+    await expect(graph.locator('[data-node="person"]')).toHaveCount(1);
+    const references = panel.getByRole('table', { name: t('en', 'schemaMap.referencesCaption') });
+    await expect(references.getByRole('row').nth(1)).toContainText(
+      'defs.schema.json#/$defs/person',
+    );
+    await expect(references.getByRole('row').nth(1)).toContainText(
+      t('en', 'schemaMap.status.resolved'),
+    );
+    await expectNoAxeViolations(page);
+
+    await panel.getByLabel(t('en', 'schema.view.definitions')).check();
+    const definitions = panel.getByRole('table', {
+      name: t('en', 'schemaMap.definitionsCaption'),
+    });
+    await expect(definitions.getByRole('row', { name: /person/ })).toContainText('/$defs/person');
+
+    // Arrow keys move between the views like any radio group.
+    await panel.getByLabel(t('en', 'schema.view.definitions')).press('ArrowRight');
+    await expect(panel.getByLabel(t('en', 'schema.view.required'))).toBeChecked();
+    const required = panel.getByRole('table', { name: t('en', 'schemaMap.requiredCaption') });
+    await expect(required.getByRole('row', { name: /name/ })).toContainText(
+      t('en', 'schemaMap.yes'),
+    );
+    await expect(required.getByRole('row', { name: /email/ })).toContainText(
+      t('en', 'schemaMap.no'),
+    );
+    await expectNoAxeViolations(page);
+  });
+
   test('works in Japanese', async ({ page }) => {
     await openApp(page, 'ja');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');

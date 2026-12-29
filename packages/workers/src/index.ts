@@ -22,6 +22,7 @@ export type {
   QueryOutcome,
   LocatedIssue,
   SchemaFileInput,
+  SchemaMapOutcome,
   TableCellView,
   TableCsvOptions,
   TableOutcome,

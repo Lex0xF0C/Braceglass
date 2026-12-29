@@ -18,7 +18,7 @@ import type {
   TableCandidate,
   TableColumn,
 } from '@braceglass/core';
-import type { SchemaDraft } from '@braceglass/schema';
+import type { SchemaDraft, SchemaMap } from '@braceglass/schema';
 
 /** Document input: raw file bytes (transferred) or text from the editor. */
 export type DocumentInput =
@@ -335,6 +335,20 @@ export type TreemapOutcome =
     }
   | { readonly ok: false; readonly reason: 'no-document' | 'no-node' };
 
+export type SchemaMapOutcome =
+  | { readonly ok: true; readonly map: SchemaMap }
+  | { readonly ok: false; readonly reason: 'no-schema' }
+  | {
+      readonly ok: false;
+      readonly reason: 'schema-syntax';
+      readonly file: string;
+      readonly line: number;
+      readonly column: number;
+      readonly messageKey: string;
+      readonly params: Readonly<Record<string, string | number>>;
+    }
+  | { readonly ok: false; readonly reason: 'invalid-schema'; readonly detail: string };
+
 export type WorkerRequest =
   | { readonly op: 'open'; readonly input: DocumentInput; readonly hint: FormatHint }
   | { readonly op: 'window'; readonly start: number; readonly count: number }
@@ -351,7 +365,8 @@ export type WorkerRequest =
   | { readonly op: 'tableCandidates' }
   | { readonly op: 'table'; readonly options: TableRequestOptions }
   | { readonly op: 'tableCsv'; readonly options: TableCsvOptions }
-  | { readonly op: 'treemap'; readonly options: TreemapRequestOptions };
+  | { readonly op: 'treemap'; readonly options: TreemapRequestOptions }
+  | { readonly op: 'schemaMap'; readonly schemas: readonly SchemaFileInput[] };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
@@ -367,7 +382,8 @@ export type WorkerResult =
   | { readonly op: 'tableCandidates'; readonly candidates: readonly TableCandidate[] | null }
   | { readonly op: 'table'; readonly outcome: TableOutcome }
   | { readonly op: 'tableCsv'; readonly text: string | null }
-  | { readonly op: 'treemap'; readonly outcome: TreemapOutcome };
+  | { readonly op: 'treemap'; readonly outcome: TreemapOutcome }
+  | { readonly op: 'schemaMap'; readonly outcome: SchemaMapOutcome };
 
 export interface WorkerEnvelope {
   readonly requestId: number;

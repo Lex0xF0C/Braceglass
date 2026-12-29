@@ -292,3 +292,20 @@ describe('DocumentEngine.treemap', () => {
     });
   });
 });
+
+describe('DocumentEngine.schemaMap', () => {
+  it('reads loaded schema files without an open document', () => {
+    const engine = new DocumentEngine();
+    const outcome = engine.schemaMap([
+      { name: 'a.json', text: '{"$defs": {"x": {"type": "string"}}, "$ref": "#/$defs/x"}' },
+    ]);
+    expect(outcome).toMatchObject({ ok: true, map: { edges: [{ from: 0, to: 1, count: 1 }] } });
+    expect(engine.schemaMap([{ name: 'b.json', text: '{"a": }' }])).toMatchObject({
+      ok: false,
+      reason: 'schema-syntax',
+      file: 'b.json',
+      line: 1,
+    });
+    expect(engine.schemaMap([])).toEqual({ ok: false, reason: 'no-schema' });
+  });
+});

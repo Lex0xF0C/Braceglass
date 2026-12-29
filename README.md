@@ -18,6 +18,7 @@ Open it at <https://lex0xf0c.github.io/Braceglass/>. After the first visit it al
 - **Query:** JSONPath (RFC 9535) with filters and the standard functions; results are marked in the editor and listed with their paths. All 753 tests of the JSONPath Compliance Test Suite pass ([`docs/conformance.md`](./docs/conformance.md)).
 - **Validate:** JSON Schema drafts 2020-12, 2019-09, draft-07, and draft-04 against schema files you load. References are resolved only among those files; nothing is downloaded. Click a problem to jump to the value. Results of the official JSON-Schema-Test-Suite are in [`docs/conformance.md`](./docs/conformance.md).
 - **Compare:** open a second document and see what was added, removed, changed, or moved, by JSON Pointer. Array items can be matched by a member such as `id`. Save the changes as a JSON Patch (RFC 6902).
+- **Read schemas:** see how the loaded schema files reference each other, as a graph and a table, list their definitions, and see which properties are required.
 - **Tidy:** format, minify, and sort keys without changing how numbers and strings are written.
 - **Large files:** up to 8 MB everything is editable; up to 48 MB the editor is read-only; up to 128 MB the tree, problems, and statistics still work. See [`docs/performance.md`](./docs/performance.md).
 

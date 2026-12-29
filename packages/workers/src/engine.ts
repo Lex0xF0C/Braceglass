@@ -47,6 +47,7 @@ import {
   schemaCoverage,
   splitSummaryIssues,
   prepareValidator,
+  readSchemas,
   type LoadedSchema,
   type SchemaDraft,
   type ValidationIssue,
@@ -63,6 +64,8 @@ import type {
   QueryHit,
   QueryOutcome,
   LocatedIssue,
+  SchemaFileInput,
+  SchemaMapOutcome,
   TableCellView,
   TableCsvOptions,
   TableOutcome,
@@ -449,27 +452,11 @@ export class DocumentEngine {
       return { ok: false, reason: 'too-large' };
     }
     const t0 = now();
-    const loaded: LoadedSchema[] = [];
-    for (const file of options.schemas) {
-      const parsed = analyzeJson(file.text, { format: 'auto' });
-      if (!parsed.ok) {
-        const error =
-          parsed.diagnostics.find((d) => d.severity === 'error') ?? parsed.diagnostics[0];
-        const at = offsetToLineColumn(computeLineStarts(file.text), error?.range.start ?? 0);
-        return {
-          ok: false,
-          reason: 'schema-syntax',
-          file: file.name,
-          ...at,
-          messageKey: error?.messageKey ?? 'diagnostic.syntax.unexpected-end',
-          params: error?.params ?? {},
-        };
-      }
-      if (parsed.format === 'jsonl') {
-        return { ok: false, reason: 'invalid-schema', detail: file.name };
-      }
-      loaded.push({ name: file.name, value: toJsValue(parsed.index, file.text) });
+    const files = loadSchemaFiles(options.schemas);
+    if (!files.ok) {
+      return files;
     }
+    const loaded = files.loaded;
     const main = loaded[options.main];
     if (!main) {
       return { ok: false, reason: 'no-schema', detail: '' };
@@ -734,9 +721,47 @@ export class DocumentEngine {
     return { ok: true, root, ms: now() - t0 };
   }
 
+  /** Reads schema files into a reference graph; independent of the open document. */
+  schemaMap(schemas: readonly SchemaFileInput[]): SchemaMapOutcome {
+    if (schemas.length === 0) {
+      return { ok: false, reason: 'no-schema' };
+    }
+    const files = loadSchemaFiles(schemas);
+    return files.ok ? { ok: true, map: readSchemas(files.loaded) } : files;
+  }
+
   serialize(indent: number, sortKeys: boolean): string | null {
     return this.index ? serializeJson(this.index, this.source, { indent, sortKeys }) : null;
   }
+}
+
+/** Parses schema files to plain values, or reports the first syntax error. */
+function loadSchemaFiles(
+  schemas: readonly SchemaFileInput[],
+):
+  | { readonly ok: true; readonly loaded: LoadedSchema[] }
+  | Extract<SchemaMapOutcome, { reason: 'schema-syntax' | 'invalid-schema' }> {
+  const loaded: LoadedSchema[] = [];
+  for (const file of schemas) {
+    const parsed = analyzeJson(file.text, { format: 'auto' });
+    if (!parsed.ok) {
+      const error = parsed.diagnostics.find((d) => d.severity === 'error') ?? parsed.diagnostics[0];
+      const at = offsetToLineColumn(computeLineStarts(file.text), error?.range.start ?? 0);
+      return {
+        ok: false,
+        reason: 'schema-syntax',
+        file: file.name,
+        ...at,
+        messageKey: error?.messageKey ?? 'diagnostic.syntax.unexpected-end',
+        params: error?.params ?? {},
+      };
+    }
+    if (parsed.format === 'jsonl') {
+      return { ok: false, reason: 'invalid-schema', detail: file.name };
+    }
+    loaded.push({ name: file.name, value: toJsValue(parsed.index, file.text) });
+  }
+  return { ok: true, loaded };
 }
 
 function childIdsOf(index: JsonIndex, id: number): number[] {
