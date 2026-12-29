@@ -24,6 +24,7 @@ import {
   type QueryOutcome,
   type SchemaFileInput,
   type TableOutcome,
+  type TreemapOutcome,
   type ValidationOutcome,
   type TreeRow,
 } from '@braceglass/workers';
@@ -37,7 +38,7 @@ import {
   TIER_LIMITS,
   type SizeTier,
 } from './document';
-import { baseName, downloadText } from './download';
+import { baseName, downloadBlob, downloadText } from './download';
 import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
 import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
@@ -48,6 +49,15 @@ import { SchemaPanel, type SchemaSettings } from './panels/SchemaPanel';
 import { ShapePanel } from './panels/ShapePanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { TablePanel, type CsvSettings } from './panels/TablePanel';
+import { TreemapPanel, type TreemapView } from './panels/TreemapPanel';
+import {
+  TREEMAP_HEIGHT,
+  TREEMAP_WIDTH,
+  drawTreemap,
+  layoutItems,
+  toTreemapItem,
+  treemapSvg,
+} from './treemap/model';
 import { TreeView } from './tree/TreeView';
 
 export interface AppProps {
@@ -67,12 +77,13 @@ interface Notice {
   readonly params?: MessageParams;
 }
 
-type BottomTab = 'problems' | 'stats' | 'shape' | 'table' | 'query' | 'schema' | 'diff';
+type BottomTab = 'problems' | 'stats' | 'shape' | 'table' | 'treemap' | 'query' | 'schema' | 'diff';
 const BOTTOM_TABS: readonly BottomTab[] = [
   'problems',
   'stats',
   'shape',
   'table',
+  'treemap',
   'query',
   'schema',
   'diff',
@@ -86,6 +97,9 @@ const MAX_SCHEMA_ISSUES = 1000;
 const TABLE_PAGE_SIZE = 100;
 /** Columns shown at most in the table view (the CSV has all of them). */
 const MAX_TABLE_COLUMNS = 100;
+/** Treemap limits: children per container and values in the whole map. */
+const TREEMAP_MAX_CHILDREN = 40;
+const TREEMAP_MAX_NODES = 1500;
 /** Changes listed at most (the JSON Patch export has all of them). */
 const MAX_DIFF_CHANGES = 1000;
 /** Largest schema file accepted. */
@@ -160,6 +174,14 @@ export function App({ initialLocale }: AppProps) {
     protectFormulas: true,
     byteOrderMark: true,
   });
+  /** Treemap of the value at `treemapPointer`, for `summary`; `undefined` while measuring. */
+  const [treemap, setTreemap] = useState<{
+    readonly summary: OpenSummary;
+    readonly outcome: TreemapOutcome | undefined;
+  } | null>(null);
+  const [treemapPointer, setTreemapPointer] = useState('');
+  const [treemapDepth, setTreemapDepth] = useState(2);
+  const [treemapView, setTreemapView] = useState<TreemapView>('chart');
   /** Compare again after each parse once the user has compared. */
   const recompare = useRef(false);
   const diffRef = useRef({ other: diffOther, arrayKey });
@@ -269,6 +291,36 @@ export function App({ initialLocale }: AppProps) {
         reportFailure(error);
       });
   }, [bottomTab, doc.summary]);
+
+  // Measure the treemap when its tab is shown, for the current document, value, and depth.
+  useEffect(() => {
+    const current = doc.summary;
+    if (bottomTab !== 'treemap' || !current?.ok) {
+      return;
+    }
+    setTreemap({ summary: current, outcome: undefined });
+    const request = (pointer: string): Promise<TreemapOutcome> =>
+      client().treemap({
+        pointer,
+        depth: treemapDepth,
+        maxChildren: TREEMAP_MAX_CHILDREN,
+        maxNodes: TREEMAP_MAX_NODES,
+      });
+    request(treemapPointer)
+      .then((outcome) =>
+        // A value that is gone after an edit falls back to the whole document.
+        !outcome.ok && treemapPointer !== '' ? request('') : outcome,
+      )
+      .then((outcome) => {
+        if (docRef.current.summary === current) {
+          setTreemap({ summary: current, outcome });
+        }
+      })
+      .catch((error: unknown) => {
+        setTreemap(null);
+        reportFailure(error);
+      });
+  }, [bottomTab, doc.summary, treemapPointer, treemapDepth]);
 
   // Validate again after a new parse, when the user has validated before.
   useEffect(() => {
@@ -724,6 +776,55 @@ export function App({ initialLocale }: AppProps) {
       .catch(reportFailure);
   }
 
+  const formatBytes = (bytes: number) => {
+    if (bytes >= 1024 * 1024) {
+      return t('size.mb', { value: decimalFormat.format(bytes / (1024 * 1024)) });
+    }
+    if (bytes >= 1024) {
+      return t('size.kb', { value: decimalFormat.format(bytes / 1024) });
+    }
+    return t('size.bytes', { value: formatNumber(bytes) });
+  };
+
+  function exportTreemap(format: 'svg' | 'png') {
+    const outcome = treemap?.summary === docRef.current.summary ? treemap?.outcome : undefined;
+    if (!outcome?.ok) {
+      return;
+    }
+    const root = toTreemapItem(outcome.root, {
+      root: t('treemap.root'),
+      others: (count) => t('treemap.others', { count: formatNumber(count) }),
+    });
+    const cells = layoutItems(root);
+    const base = `${baseName(docRef.current.name, 'document')}-treemap`;
+    if (format === 'svg') {
+      const name = `${base}.svg`;
+      const title = t('treemap.chartTitle', { name: root.label, size: formatBytes(root.bytes) });
+      downloadText(name, treemapSvg(cells, title, formatBytes), 'image/svg+xml');
+      setNotice({ kind: 'info', key: 'notice.imageSaved', params: { name } });
+      return;
+    }
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = TREEMAP_WIDTH * scale;
+    canvas.height = TREEMAP_HEIGHT * scale;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      setNotice({ kind: 'error', key: 'notice.imageFailed' });
+      return;
+    }
+    drawTreemap(context, cells, formatBytes, scale);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setNotice({ kind: 'error', key: 'notice.imageFailed' });
+        return;
+      }
+      const name = `${base}.png`;
+      downloadBlob(name, blob);
+      setNotice({ kind: 'info', key: 'notice.imageSaved', params: { name } });
+    }, 'image/png');
+  }
+
   function pickChange(change: LocatedChange) {
     revealPointer(change.anchor);
   }
@@ -1038,6 +1139,24 @@ export function App({ initialLocale }: AppProps) {
                 onCsv={setCsvSettings}
                 onExport={exportCsv}
                 onPick={revealPointer}
+              />
+            ) : bottomTab === 'treemap' ? (
+              <TreemapPanel
+                outcome={
+                  summary?.ok ? (treemap?.summary === summary ? treemap.outcome : undefined) : null
+                }
+                depth={treemapDepth}
+                view={treemapView}
+                selection={location?.pointer ?? null}
+                t={t}
+                formatNumber={formatNumber}
+                formatPercent={formatPercent}
+                formatBytes={formatBytes}
+                onShow={setTreemapPointer}
+                onDepth={setTreemapDepth}
+                onView={setTreemapView}
+                onReveal={revealPointer}
+                onExport={exportTreemap}
               />
             ) : bottomTab === 'diff' ? (
               <DiffPanel

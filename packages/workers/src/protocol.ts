@@ -14,6 +14,7 @@ import type {
   JsonStats,
   NodeKind,
   ShapeSummary,
+  SizeNode,
   TableCandidate,
   TableColumn,
 } from '@braceglass/core';
@@ -318,6 +319,22 @@ export interface TableCsvOptions {
   readonly valueHeader: string;
 }
 
+export interface TreemapRequestOptions {
+  /** Pointer of the value shown as the whole area. */
+  readonly pointer: string;
+  readonly depth: number;
+  readonly maxChildren: number;
+  readonly maxNodes: number;
+}
+
+export type TreemapOutcome =
+  | {
+      readonly ok: true;
+      readonly root: SizeNode;
+      readonly ms: number;
+    }
+  | { readonly ok: false; readonly reason: 'no-document' | 'no-node' };
+
 export type WorkerRequest =
   | { readonly op: 'open'; readonly input: DocumentInput; readonly hint: FormatHint }
   | { readonly op: 'window'; readonly start: number; readonly count: number }
@@ -333,7 +350,8 @@ export type WorkerRequest =
   | { readonly op: 'diffPatch' }
   | { readonly op: 'tableCandidates' }
   | { readonly op: 'table'; readonly options: TableRequestOptions }
-  | { readonly op: 'tableCsv'; readonly options: TableCsvOptions };
+  | { readonly op: 'tableCsv'; readonly options: TableCsvOptions }
+  | { readonly op: 'treemap'; readonly options: TreemapRequestOptions };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
@@ -348,7 +366,8 @@ export type WorkerResult =
   | { readonly op: 'diffPatch'; readonly text: string | null }
   | { readonly op: 'tableCandidates'; readonly candidates: readonly TableCandidate[] | null }
   | { readonly op: 'table'; readonly outcome: TableOutcome }
-  | { readonly op: 'tableCsv'; readonly text: string | null };
+  | { readonly op: 'tableCsv'; readonly text: string | null }
+  | { readonly op: 'treemap'; readonly outcome: TreemapOutcome };
 
 export interface WorkerEnvelope {
   readonly requestId: number;

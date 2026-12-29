@@ -18,7 +18,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit && tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/workers/tsconfig.json --noEmit && tsc -p packages/schema/tsconfig.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/workers/tsconfig.json --noEmit && tsc -p packages/schema/tsconfig.json --noEmit && tsc -p packages/viz/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:e2e": "vite build && playwright test --config tests/e2e/playwright.config.ts",
     "i18n:check": "node scripts/check-i18n.mjs",

@@ -275,3 +275,20 @@ describe('DocumentEngine.table', () => {
     });
   });
 });
+
+describe('DocumentEngine.treemap', () => {
+  it('returns subtree sizes below a pointer', () => {
+    const engine = new DocumentEngine();
+    openText(engine, '{"a": {"x": "long text"}, "b": 1}');
+    const outcome = engine.treemap({ pointer: '/a', depth: 2, maxChildren: 10, maxNodes: 100 });
+    expect(outcome).toMatchObject({ ok: true, root: { pointer: '/a', bytes: 18 } });
+    expect(outcome.ok && outcome.root.children.map((child) => child.pointer)).toEqual(['/a/x']);
+    // A scalar shows the container it is in.
+    const scalar = engine.treemap({ pointer: '/b', depth: 1, maxChildren: 10, maxNodes: 100 });
+    expect(scalar.ok && scalar.root.pointer).toBe('');
+    expect(engine.treemap({ pointer: '/zz', depth: 1, maxChildren: 1, maxNodes: 1 })).toEqual({
+      ok: false,
+      reason: 'no-node',
+    });
+  });
+});

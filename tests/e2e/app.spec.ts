@@ -318,6 +318,45 @@ test.describe('Open and read (M1)', () => {
     );
   });
 
+  test('draws a treemap of subtree sizes with a table alternative and exports it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    await page.getByRole('tab', { name: t('en', 'panel.treemap') }).click();
+    const panel = page.getByRole('tabpanel');
+    const chart = panel.getByRole('img', { name: /^Treemap of document/ });
+    await expect(chart).toBeVisible();
+    await expect(chart.locator('[data-pointer="/store/books"]')).toHaveCount(1);
+    await expectNoAxeViolations(page);
+
+    // Clicking a container shows its contents and reveals it.
+    await chart.locator('[data-pointer="/store"]').click({ position: { x: 4, y: 4 } });
+    await expect(page.getByTestId('pointer')).toHaveText('/store');
+    await expect(panel.getByRole('status')).toContainText('/store');
+
+    // The table lists the same values; its buttons work with the keyboard.
+    await panel.getByLabel(t('en', 'treemap.view.table')).check();
+    const table = panel.getByRole('table', { name: /^Treemap of \/store/ });
+    const books = table.getByRole('button', { name: t('en', 'treemap.open', { name: 'books' }) });
+    await books.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('status')).toContainText('/store/books');
+    await expect(page.getByTestId('pointer')).toHaveText('/store/books');
+    await expectNoAxeViolations(page);
+    await panel.getByRole('button', { name: t('en', 'treemap.up') }).click();
+    await expect(panel.getByRole('status')).toContainText('/store (');
+
+    const svg = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'treemap.saveSvg') }).click();
+    const svgFile = await svg;
+    expect(svgFile.suggestedFilename()).toBe('sample-treemap.svg');
+    expect(await downloadedText(svgFile)).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    const png = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'treemap.savePng') }).click();
+    expect((await png).suggestedFilename()).toBe('sample-treemap.png');
+  });
+
   test('works in Japanese', async ({ page }) => {
     await openApp(page, 'ja');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');

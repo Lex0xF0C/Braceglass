@@ -21,6 +21,15 @@
   --syntax-literal: #7e22ce;
   --syntax-comment: #4b5563;
   --syntax-invalid: #b91c1c;
+  --tm-object: #dbeafe;
+  --tm-array: #dcfce7;
+  --tm-string: #fef3c7;
+  --tm-number: #ffe4e6;
+  --tm-boolean: #ede9fe;
+  --tm-null: #f3f4f6;
+  --tm-others: #e5e7eb;
+  --tm-stroke: #4b5563;
+  --tm-text: #111827;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans JP', sans-serif;
 }
@@ -47,6 +56,15 @@
     --syntax-literal: #d8b4fe;
     --syntax-comment: #9ca3af;
     --syntax-invalid: #fca5a5;
+    --tm-object: #1e3a5f;
+    --tm-array: #14432a;
+    --tm-string: #4a3b0b;
+    --tm-number: #4c1d24;
+    --tm-boolean: #352a5c;
+    --tm-null: #283241;
+    --tm-others: #374151;
+    --tm-stroke: #9ca3af;
+    --tm-text: #f3f4f6;
   }
 }
 
@@ -879,4 +897,118 @@ code {
 .table-grid td.value-number,
 .table-grid td.value-literal {
   font-family: var(--font-mono);
+}
+
+.treemap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.treemap-status,
+.treemap-line {
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.treemap-line {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.treemap-status.is-error {
+  color: var(--text-error);
+}
+
+.treemap-chart {
+  display: block;
+  width: calc(100% - 16px);
+  max-width: 1200px;
+  height: auto;
+  margin: 0 8px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+.tm-cell rect {
+  stroke: var(--tm-stroke);
+  stroke-width: 1;
+}
+
+.tm-cell text {
+  fill: var(--tm-text);
+  pointer-events: none;
+}
+
+.tm-cell.is-interactive {
+  cursor: pointer;
+}
+
+.tm-cell.is-interactive:hover rect {
+  stroke: var(--focus-ring);
+  stroke-width: 2;
+}
+
+.tm-object rect {
+  fill: var(--tm-object);
+}
+
+.tm-array rect {
+  fill: var(--tm-array);
+}
+
+.tm-string rect {
+  fill: var(--tm-string);
+}
+
+.tm-number rect {
+  fill: var(--tm-number);
+}
+
+.tm-boolean rect {
+  fill: var(--tm-boolean);
+}
+
+.tm-null rect {
+  fill: var(--tm-null);
+}
+
+.tm-others rect {
+  fill: var(--tm-others);
+}
+
+.treemap-table {
+  margin: 4px 8px 8px;
+}
+
+.treemap-name {
+  font-weight: normal;
+  text-align: left;
+}
+
+.treemap-name.level-1 {
+  padding-left: 20px;
+}
+
+.treemap-name.level-2 {
+  padding-left: 36px;
+}
+
+.treemap-name.level-3 {
+  padding-left: 52px;
+}
+
+.treemap-name.level-4 {
+  padding-left: 68px;
 }

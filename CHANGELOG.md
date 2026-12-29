@@ -5,7 +5,10 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+### Added
+
+- **Treemap (M3):** a Treemap tab shows how the source text of a value is divided among its members and items, with area proportional to UTF-8 bytes, one to four levels deep (40 children per container and 1,500 values at most; the rest are grouped). Clicking a value reveals it, and clicking an object or array shows its contents; Up one level and Show the selected value move the view. A table view lists the same values with type, size, and share for keyboard and screen-reader use. The treemap can be saved as SVG or PNG.
+- **`packages/viz`:** DOM-free squarified treemap layout (Bruls, Huizing, and van Wijk). `sizeTree` in `packages/core` measures subtree sizes in the worker.
 
 ## [DEV-0011] - 2026-12-29
 

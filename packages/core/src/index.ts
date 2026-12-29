@@ -81,6 +81,7 @@ export {
   type ShapeSummary,
 } from './shape';
 export { serializeJson, serializeNode, type SerializeOptions } from './serialize';
+export { sizeTree, utf8Length, type SizeNode, type SizeTreeOptions } from './sizes';
 export {
   computeStats,
   type JsonStats,
