@@ -7,6 +7,17 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0012] - 2026-12-29
+
+- **Sync:** PR #13
+- **Tool:** Claude Code
+- **Refs:** packages/viz/, packages/core/src/sizes.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/TreemapPanel.tsx, packages/app/src/treemap/model.ts, packages/app/src/download.ts, packages/app/src/styles.css, packages/app/package.json, package.json, package-lock.json, eslint.config.mjs, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, AGENTS.md, README.md, README.ja.md
+
+### Added
+
+- **Treemap (M3):** a Treemap tab shows how the source text of a value is divided among its members and items, with area proportional to UTF-8 bytes, one to four levels deep (40 children per container and 1,500 values at most; the rest are grouped). Clicking a value reveals it, and clicking an object or array shows its contents; Up one level and Show the selected value move the view. A table view lists the same values with type, size, and share for keyboard and screen-reader use. The treemap can be saved as SVG or PNG.
+- **`packages/viz`:** DOM-free squarified treemap layout (Bruls, Huizing, and van Wijk). `sizeTree` in `packages/core` measures subtree sizes in the worker.
+
 ## [DEV-0011] - 2026-12-29
 
 - **Sync:** PR #12

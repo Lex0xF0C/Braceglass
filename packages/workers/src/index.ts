@@ -27,6 +27,8 @@ export type {
   TableOutcome,
   TableRequestOptions,
   TableRowView,
+  TreemapOutcome,
+  TreemapRequestOptions,
   ValidateRequestOptions,
   ValidationOutcome,
   TreeRow,

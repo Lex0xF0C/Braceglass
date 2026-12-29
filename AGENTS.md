@@ -54,7 +54,7 @@ packages/app/      Vite + Preact app: UI, i18n wiring, browser adapters.
   public/          Static files copied as is (manifest, icon, THIRD_PARTY_NOTICES.md).
 packages/schema/   JSON Schema adapter (@cfworker/json-schema, ADR-0006), local $ref resolution, suite runner.
 packages/workers/  Document worker (source text, parse index, tree expansion) and its typed client.
-packages/viz/      (planned, M3) Layout math for treemap and graphs, DOM-free.
+packages/viz/      Layout math for the treemap and the schema reference graph, DOM-free.
 profiles/<id>/     (planned, M4) Domain profiles (CSAF, SARIF, ...) with PROVENANCE.md.
 locales/           en.json (source of truth), ja.json.
 tests/e2e/         Playwright + axe specs; tests/fixtures/ holds small documents with a README.

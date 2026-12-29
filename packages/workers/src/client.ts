@@ -15,6 +15,8 @@ import type {
   TableCsvOptions,
   TableOutcome,
   TableRequestOptions,
+  TreemapOutcome,
+  TreemapRequestOptions,
   ValidateRequestOptions,
   ValidationOutcome,
   TreeWindow,
@@ -253,6 +255,15 @@ export class DocumentClient {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.text;
+  }
+
+  /** Subtree sizes below a value, for the treemap. */
+  async treemap(options: TreemapRequestOptions): Promise<TreemapOutcome> {
+    const result = await this.send({ op: 'treemap', options }, this.openTimeoutMs);
+    if (result.op !== 'treemap') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
   }
 
   dispose(): void {

@@ -1,8 +1,9 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-const DOM_FREE = 'packages/core must remain DOM-free and browser-free (AGENTS.md §3).';
-const NO_NETWORK = 'packages/core must not perform network I/O (AGENTS.md §4.2).';
+const DOM_FREE =
+  'packages/core and packages/viz must remain DOM-free and browser-free (AGENTS.md §3).';
+const NO_NETWORK = 'packages/core and packages/viz must not perform network I/O (AGENTS.md §4.2).';
 
 export default tseslint.config(
   {
@@ -32,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/core/**/*.ts'],
+    files: ['packages/core/**/*.ts', 'packages/viz/**/*.ts'],
     rules: {
       'no-restricted-globals': [
         'error',

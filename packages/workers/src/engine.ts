@@ -25,6 +25,7 @@ import {
   resolvePointer,
   scalarPreview,
   serializeJson,
+  sizeTree,
   cellText,
   tableArrayFor,
   tableCandidates,
@@ -66,6 +67,8 @@ import type {
   TableCsvOptions,
   TableOutcome,
   TableRequestOptions,
+  TreemapOutcome,
+  TreemapRequestOptions,
   ValidateRequestOptions,
   ValidationOutcome,
   TreeRow,
@@ -707,6 +710,28 @@ export class DocumentEngine {
       protectFormulas: options.protectFormulas,
       byteOrderMark: options.byteOrderMark,
     });
+  }
+
+  /** Subtree sizes (UTF-8 bytes) below the value at `options.pointer`. */
+  treemap(options: TreemapRequestOptions): TreemapOutcome {
+    const index = this.index;
+    if (!index) {
+      return { ok: false, reason: 'no-document' };
+    }
+    const found = resolvePointer(index, this.source, options.pointer);
+    if (found === null) {
+      return { ok: false, reason: 'no-node' };
+    }
+    // A scalar has nothing to divide: show the container it is in.
+    const parent = index.parent[found] ?? -1;
+    const id = isContainer(index, found) || parent < 0 ? found : parent;
+    const t0 = now();
+    const root = sizeTree(index, this.source, id, {
+      depth: options.depth,
+      maxChildren: options.maxChildren,
+      maxNodes: options.maxNodes,
+    });
+    return { ok: true, root, ms: now() - t0 };
   }
 
   serialize(indent: number, sortKeys: boolean): string | null {
