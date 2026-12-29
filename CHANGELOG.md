@@ -5,6 +5,14 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0013] - 2026-12-29
+
+- **Sync:** PR #14
+- **Tool:** Claude Code
+- **Refs:** packages/schema/src/map.ts, packages/schema/src/index.ts, packages/viz/src/graph.ts, packages/viz/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/SchemaPanel.tsx, packages/app/src/panels/SchemaMapPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, README.md, README.ja.md
+
 ### Added
 
 - **Schema reading (M3):** the Schema tab has four views: Validation, References, Definitions, and Required properties. References shows the `$ref`, `$dynamicRef`, and `$recursiveRef` graph between the loaded files and their definitions as a drawing (up to 150 nodes) and a table that lists every reference with its target or why it is unresolved; Definitions lists the entries of `$defs` and `definitions` with title, type, and how often they are referenced; Required properties lists every property of every schema with `properties`, whether it is required, its type, and its reference. The views work without an open document.
