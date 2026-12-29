@@ -5,6 +5,14 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0011] - 2026-12-29
+
+- **Sync:** PR #12
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/table.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/TablePanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, tests/e2e/helpers.ts, README.md, README.ja.md
+
 ### Added
 
 - **Table view and CSV (M3):** a Table tab shows an array of objects with one row per item and one column per member name (in order of first appearance; items that are not objects go in a value column). Arrays with mostly object items are offered in a list, and any other array can be shown from the selected value. Rows come 100 at a time; the row number reveals the item. The whole table can be saved as CSV (RFC 4180, CRLF), by default with protection against spreadsheet formulas and a byte order mark. `packages/core/src/table.ts` builds the columns and the CSV in the worker.
