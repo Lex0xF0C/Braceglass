@@ -10,6 +10,7 @@ import type {
   FormatHint,
   JsonStats,
   NodeKind,
+  ShapeSummary,
 } from '@braceglass/core';
 
 /** Document input: raw file bytes (transferred) or text from the editor. */
@@ -115,14 +116,16 @@ export type WorkerRequest =
   | { readonly op: 'locateOffset'; readonly offset: number; readonly reveal: boolean }
   | { readonly op: 'locateNode'; readonly id: number; readonly reveal: boolean }
   | { readonly op: 'locatePointer'; readonly pointer: string; readonly reveal: boolean }
-  | { readonly op: 'serialize'; readonly indent: number; readonly sortKeys: boolean };
+  | { readonly op: 'serialize'; readonly indent: number; readonly sortKeys: boolean }
+  | { readonly op: 'shape' };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
   | { readonly op: 'window'; readonly window: TreeWindow }
   | { readonly op: 'toggle'; readonly visibleRows: number }
   | { readonly op: 'locate'; readonly location: NodeLocation | null }
-  | { readonly op: 'serialize'; readonly text: string | null };
+  | { readonly op: 'serialize'; readonly text: string | null }
+  | { readonly op: 'shape'; readonly shape: ShapeSummary | null };
 
 export interface WorkerEnvelope {
   readonly requestId: number;

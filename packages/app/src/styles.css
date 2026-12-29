@@ -409,6 +409,25 @@ code {
   padding: 8px;
 }
 
+.shape {
+  padding: 8px;
+}
+
+.shape-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.shape-header select {
+  max-width: 60ch;
+}
+
+.shape-line {
+  margin: 6px 0;
+}
+
 .stats-counts {
   display: grid;
   grid-template-columns: repeat(2, max-content);

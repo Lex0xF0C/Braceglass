@@ -110,4 +110,15 @@ describe('decodeUtf8', () => {
     const bad = new Uint8Array([0x22, 0xff, 0x22]).buffer;
     expect(decodeUtf8(bad)).toEqual({ text: '"\ufffd"', invalidUtf8: true });
   });
+  it('computes the shape summary on request and drops it when a new document opens', () => {
+    const engine = new DocumentEngine();
+    openText(engine, '{"rows": [{"x": 1}, {"x": 2, "y": null}]}');
+    const shape = engine.shape();
+    expect(shape?.collections[0]).toMatchObject({ pattern: "$['rows'][*]", items: 2 });
+    expect(engine.shape()).toBe(shape);
+    openText(engine, '[1, 2]');
+    expect(engine.shape()?.collections[0]).toMatchObject({ pattern: '$[*]', items: 2 });
+    engine.open({ type: 'text', text: '{' }, 'auto');
+    expect(engine.shape()).toBeNull();
+  });
 });
