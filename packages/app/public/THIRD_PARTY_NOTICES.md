@@ -4,9 +4,9 @@ This file lists third-party open-source runtime dependencies bundled into Braceg
 
 | Package  | Version  | License | Source                                     |
 | -------- | -------- | ------- | ------------------------------------------ |
-| `preact` | `11.2.0` | `MIT`   | git+https://github.com/preactjs/preact.git |
+| `preact` | `11.3.0` | `MIT`   | git+https://github.com/preactjs/preact.git |
 
-## preact@11.2.0
+## preact@11.3.0
 
 - **License:** `MIT`
 - **Source:** git+https://github.com/preactjs/preact.git
