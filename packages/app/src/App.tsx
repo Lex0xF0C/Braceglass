@@ -87,6 +87,7 @@ export function App({ initialLocale }: AppProps) {
   const reparseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const caretTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nonce = useRef(0);
+  const lastCaret = useRef<number | null>(null);
 
   const t: Translate = (key, params) => formatMessage(CATALOGS[locale], key, params, CATALOGS.en);
   const tRef = useRef(t);
@@ -96,7 +97,14 @@ export function App({ initialLocale }: AppProps) {
     () => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
     [locale],
   );
+  const pluralRules = useMemo(() => new Intl.PluralRules(locale), [locale]);
   const formatNumber = (value: number) => numberFormat.format(value);
+  /** Uses `<key>.one` for counts that take the singular in this locale, when the key exists. */
+  const tCount = (key: string, count: number) => {
+    const singular = `${key}.one`;
+    const useSingular = pluralRules.select(count) === 'one' && singular in CATALOGS[locale];
+    return t(useSingular ? singular : key, { count: formatNumber(count) });
+  };
   const formatSize = (length: number) => {
     if (length >= 1024 * 1024) {
       return t('size.mb', { value: decimalFormat.format(length / (1024 * 1024)) });
@@ -204,7 +212,16 @@ export function App({ initialLocale }: AppProps) {
         }
         client()
           .open({ type: 'text', text }, docRef.current.hint)
-          .then(applySummary)
+          .then((summary) => {
+            applySummary(summary);
+            // The caret usually moved while the parse was pending; locate it in the new tree.
+            if (summary.ok && lastCaret.current !== null) {
+              return client()
+                .locateOffset(lastCaret.current, true)
+                .then((found) => showLocation(found, true));
+            }
+            return undefined;
+          })
           .catch(reportFailure);
       },
       reparseDelayMs(docRef.current.summary?.length ?? 0),
@@ -226,6 +243,7 @@ export function App({ initialLocale }: AppProps) {
 
   function scheduleCaretSync(offset: number, line: number, column: number) {
     setCaret({ line, column });
+    lastCaret.current = offset;
     if (caretTimer.current) {
       clearTimeout(caretTimer.current);
     }
@@ -265,6 +283,7 @@ export function App({ initialLocale }: AppProps) {
       docRef.current = next;
       setLocation(null);
       setCaret(null);
+      lastCaret.current = null;
       if (editor) {
         // Decode for the editor before the bytes are transferred to the worker.
         const text =
@@ -387,13 +406,13 @@ export function App({ initialLocale }: AppProps) {
       case NodeKind.Object:
         return {
           label,
-          value: t('tree.object', { count: formatNumber(row.childCount) }),
+          value: tCount('tree.object', row.childCount),
           valueClass: 'value-container',
         };
       case NodeKind.Array:
         return {
           label,
-          value: t('tree.array', { count: formatNumber(row.childCount) }),
+          value: tCount('tree.array', row.childCount),
           valueClass: 'value-container',
         };
       case NodeKind.String:

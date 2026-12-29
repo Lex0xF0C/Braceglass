@@ -7,6 +7,18 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0005] - 2026-12-29
+
+- **Sync:** PR #6
+- **Tool:** Claude Code
+- **Refs:** packages/app/src/App.tsx, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts
+
+### Fixed
+
+- **Tree labels:** singular forms in English ("1 member", "1 item") through `Intl.PluralRules` and `.one` message keys.
+- **Problems summary:** worded as "Errors: N · Warnings: N · Notes: N" so that counts of one read correctly.
+- **Breadcrumb after typing:** the caret is located again once the typed text has been parsed, so the breadcrumb and tree selection no longer stay empty after typing.
+
 ## [DEV-0004] - 2026-12-29
 
 - **Sync:** PR #5
