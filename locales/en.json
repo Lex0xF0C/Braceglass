@@ -352,7 +352,7 @@
   "project.removeNamed": "Remove {name} from the project",
   "project.schemas": "Schema files in the project: {names}.",
   "project.savedCaption": "Projects saved in this browser",
-  "project.contents": "{documents} documents, {schemas} schemas",
+  "project.contents": "Documents: {documents}, schemas: {schemas}",
   "project.openSaved": "Open",
   "project.openSavedNamed": "Open the saved project {name}",
   "project.deleteSaved": "Delete",
