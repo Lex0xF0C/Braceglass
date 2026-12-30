@@ -7,6 +7,16 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0020] - 2026-12-30
+
+- **Sync:** PR #16
+- **Tool:** Claude Code (with Dependabot)
+- **Refs:** package.json, package-lock.json, packages/app/package.json, THIRD_PARTY_NOTICES.md, packages/app/public/THIRD_PARTY_NOTICES.md
+
+### Changed
+
+- **Dependencies:** `@codemirror/view` 6.44.2 → 6.44.5 (runtime, MIT; third-party notices updated), and the development tools `@playwright/test` 1.66.1, `typescript-eslint` 8.77.0, and `vite` 8.4.6.
+
 ## [DEV-0019] - 2026-12-30
 
 - **Sync:** PR #21

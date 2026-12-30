@@ -11,7 +11,7 @@ This file lists third-party open-source runtime dependencies bundled into Braceg
 | `@codemirror/search`         | `6.7.3`  | `MIT`   | git+https://code.haverbeke.berlin/codemirror/search.git         |
 | `@codemirror/state`          | `6.7.6`  | `MIT`   | git+https://code.haverbeke.berlin/codemirror/state.git          |
 | `@codemirror/streamparser`   | `6.0.0`  | `MIT`   | git+https://code.haverbeke.berlin/codemirror/streamparser.git   |
-| `@codemirror/view`           | `6.44.2` | `MIT`   | git+https://code.haverbeke.berlin/codemirror/view.git           |
+| `@codemirror/view`           | `6.44.5` | `MIT`   | git+https://code.haverbeke.berlin/codemirror/view.git           |
 | `@lezer/common`              | `1.5.7`  | `MIT`   | git+https://code.haverbeke.berlin/lezer/common.git              |
 | `@lezer/highlight`           | `1.2.5`  | `MIT`   | git+https://code.haverbeke.berlin/lezer/highlight.git           |
 | `@lezer/lr`                  | `1.4.13` | `MIT`   | git+https://code.haverbeke.berlin/lezer/lr.git                  |
@@ -365,7 +365,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/view@6.44.2
+## @codemirror/view@6.44.5
 
 - **License:** `MIT`
 - **Author:** Marijn Haverbeke <marijn@haverbeke.berlin>
