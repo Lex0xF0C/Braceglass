@@ -499,7 +499,10 @@ test.describe('Open and read (M1)', () => {
     await (
       await schemaChooser
     ).setFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
-    await pressOn(panel.getByRole('button', { name: t('en', 'schema.validate') }), 'Enter');
+    // The files are read asynchronously; Validate is enabled once they are loaded.
+    const validate = panel.getByRole('button', { name: t('en', 'schema.validate') });
+    await expect(validate).toBeEnabled();
+    await pressOn(validate, 'Enter');
     await expect(panel.getByRole('status')).toHaveText(t('en', 'schema.invalid', { count: 2 }));
     await pressOn(
       panel.getByRole('radio', { name: t('en', 'schema.view.validate') }),
