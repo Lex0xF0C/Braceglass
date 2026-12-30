@@ -6,12 +6,14 @@ export {
 } from './client';
 export { DocumentEngine, decodeUtf8 } from './engine';
 export { handleRequest } from './handler';
-export { MAX_DIFF_LENGTH, MAX_VALIDATE_LENGTH } from './protocol';
+export { MAX_DIFF_LENGTH, MAX_VALIDATE_LENGTH, MAX_XML_LENGTH } from './protocol';
 export type {
   DiffOutcome,
   DiffRequestOptions,
   DiffSide,
   DocumentInput,
+  FromXmlOutcome,
+  FromXmlRequestOptions,
   LocatedChange,
   LocatedDiagnostic,
   NodeLocation,
@@ -28,6 +30,7 @@ export type {
   TableOutcome,
   TableRequestOptions,
   TableRowView,
+  ToXmlOutcome,
   TreemapOutcome,
   TreemapRequestOptions,
   ValidateRequestOptions,

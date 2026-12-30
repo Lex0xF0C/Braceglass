@@ -17,6 +17,9 @@ import type {
   SizeNode,
   TableCandidate,
   TableColumn,
+  XmlConversionErrorCode,
+  XmlLosses,
+  XmlMapping,
 } from '@braceglass/core';
 import type { SchemaDraft, SchemaMap } from '@braceglass/schema';
 
@@ -349,6 +352,47 @@ export type SchemaMapOutcome =
     }
   | { readonly ok: false; readonly reason: 'invalid-schema'; readonly detail: string };
 
+/** XML input and JSON documents converted to XML are limited to this length. */
+export const MAX_XML_LENGTH = 32 * 1024 * 1024;
+
+export type ToXmlOutcome =
+  | {
+      readonly ok: true;
+      readonly xml: string;
+      /** Strings or keys written in escaped form. */
+      readonly escaped: number;
+      /** JSON Lines records were written as the items of an array. */
+      readonly records: boolean;
+    }
+  | { readonly ok: false; readonly reason: 'no-document' | 'too-large' };
+
+export interface FromXmlRequestOptions {
+  readonly input: DocumentInput;
+  readonly mapping: XmlMapping;
+  readonly indent: number;
+  /** JsonML: leave out text that is only white space. */
+  readonly dropWhitespace: boolean;
+}
+
+export type FromXmlOutcome =
+  | {
+      readonly ok: true;
+      readonly json: string;
+      readonly losses: XmlLosses;
+      /** Character encoding the XML was read with (WHATWG label). */
+      readonly encoding: string;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'xml';
+      readonly code: XmlConversionErrorCode;
+      readonly line: number;
+      readonly column: number;
+      readonly name: string | null;
+    }
+  | { readonly ok: false; readonly reason: 'too-large' }
+  | { readonly ok: false; readonly reason: 'encoding'; readonly encoding: string };
+
 export type WorkerRequest =
   | { readonly op: 'open'; readonly input: DocumentInput; readonly hint: FormatHint }
   | { readonly op: 'window'; readonly start: number; readonly count: number }
@@ -366,7 +410,9 @@ export type WorkerRequest =
   | { readonly op: 'table'; readonly options: TableRequestOptions }
   | { readonly op: 'tableCsv'; readonly options: TableCsvOptions }
   | { readonly op: 'treemap'; readonly options: TreemapRequestOptions }
-  | { readonly op: 'schemaMap'; readonly schemas: readonly SchemaFileInput[] };
+  | { readonly op: 'schemaMap'; readonly schemas: readonly SchemaFileInput[] }
+  | { readonly op: 'toXml'; readonly indent: number }
+  | { readonly op: 'fromXml'; readonly options: FromXmlRequestOptions };
 
 export type WorkerResult =
   | { readonly op: 'open'; readonly summary: OpenSummary }
@@ -383,7 +429,9 @@ export type WorkerResult =
   | { readonly op: 'table'; readonly outcome: TableOutcome }
   | { readonly op: 'tableCsv'; readonly text: string | null }
   | { readonly op: 'treemap'; readonly outcome: TreemapOutcome }
-  | { readonly op: 'schemaMap'; readonly outcome: SchemaMapOutcome };
+  | { readonly op: 'schemaMap'; readonly outcome: SchemaMapOutcome }
+  | { readonly op: 'toXml'; readonly outcome: ToXmlOutcome }
+  | { readonly op: 'fromXml'; readonly outcome: FromXmlOutcome };
 
 export interface WorkerEnvelope {
   readonly requestId: number;
