@@ -33,7 +33,7 @@ npm ci
 npm run dev      # http://localhost:3000
 npm run check    # lint, format, types, tests, and policy checks
 npm run build    # static site in dist/
-npm run test:e2e # end-to-end tests (run `npx playwright install chromium` once)
+npm run test:e2e # end-to-end tests (run `npx playwright install chromium firefox webkit` once)
 ```
 
 Contributor and agent rules are in [`AGENTS.md`](./AGENTS.md).

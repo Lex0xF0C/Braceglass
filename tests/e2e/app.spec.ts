@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   cspViolations,
   downloadedText,
@@ -430,6 +430,148 @@ test.describe('Open and read (M1)', () => {
     await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
       t('ja', 'schema.invalid', { count: 2 }),
     );
+    await expectNoAxeViolations(page);
+  });
+
+  test('M3 features work with the keyboard', async ({ page }) => {
+    await openApp(page);
+    const panel = page.getByRole('tabpanel');
+    const pressOn = async (locator: Locator, key: string) => {
+      await locator.focus();
+      await page.keyboard.press(key);
+    };
+    const chooser = page.waitForEvent('filechooser');
+    await pressOn(page.getByRole('button', { name: t('en', 'toolbar.open') }), 'Enter');
+    await (await chooser).setFiles(fixture('people.json'));
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
+
+    // Tabs: arrow keys from Problems to Table.
+    await pressOn(page.getByRole('tab', { name: /Problems/ }), 'ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const tableTab = page.getByRole('tab', { name: t('en', 'panel.table') });
+    await expect(tableTab).toHaveAttribute('aria-selected', 'true');
+    await expect(tableTab).toBeFocused();
+    await pressOn(
+      panel.getByRole('button', { name: t('en', 'table.reveal', { index: 0 }) }),
+      'Enter',
+    );
+    await expect(page.getByTestId('pointer')).toHaveText('/people/0');
+
+    // Treemap: the table view, then open a container.
+    await pressOn(tableTab, 'ArrowRight');
+    await expect(page.getByRole('tab', { name: t('en', 'panel.treemap') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await pressOn(panel.getByRole('radio', { name: t('en', 'treemap.view.chart') }), 'ArrowRight');
+    await expect(panel.getByRole('radio', { name: t('en', 'treemap.view.table') })).toBeChecked();
+    await pressOn(
+      panel.getByRole('button', { name: t('en', 'treemap.open', { name: 'people' }) }),
+      'Enter',
+    );
+    await expect(panel.getByRole('status')).toContainText('/people');
+
+    // Compare: load, key, compare, reveal, and save.
+    await pressOn(page.getByRole('tab', { name: t('en', 'panel.treemap') }), 'End');
+    await expect(page.getByRole('tab', { name: t('en', 'panel.diff') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const diffChooser = page.waitForEvent('filechooser');
+    await pressOn(panel.getByRole('button', { name: t('en', 'diff.load') }), 'Enter');
+    await (await diffChooser).setFiles(fixture('people-v2.json'));
+    await expect(panel.getByRole('status')).toContainText(t('en', 'diff.changes', { count: 7 }));
+    await panel.getByLabel(t('en', 'diff.arrayKey')).focus();
+    await page.keyboard.type('name');
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('status')).toContainText(t('en', 'diff.changes', { count: 4 }));
+    await pressOn(panel.getByRole('button', { name: '/people/0/email' }), 'Enter');
+    await expect(page.getByTestId('pointer')).toHaveText('/people/1/email');
+    const download = page.waitForEvent('download');
+    await pressOn(panel.getByRole('button', { name: t('en', 'diff.export') }), 'Enter');
+    expect((await download).suggestedFilename()).toBe('people.patch.json');
+
+    // Schema: load files, validate, and switch to the reading views.
+    await pressOn(page.getByRole('tab', { name: t('en', 'panel.diff') }), 'ArrowLeft');
+    const schemaChooser = page.waitForEvent('filechooser');
+    await pressOn(panel.getByRole('button', { name: t('en', 'schema.load') }), 'Enter');
+    await (
+      await schemaChooser
+    ).setFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    // The files are read asynchronously; Validate is enabled once they are loaded.
+    const validate = panel.getByRole('button', { name: t('en', 'schema.validate') });
+    await expect(validate).toBeEnabled();
+    await pressOn(validate, 'Enter');
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'schema.invalid', { count: 2 }));
+    await pressOn(
+      panel.getByRole('radio', { name: t('en', 'schema.view.validate') }),
+      'ArrowRight',
+    );
+    await expect(
+      panel.getByRole('radio', { name: t('en', 'schema.view.references') }),
+    ).toBeChecked();
+    await expect(
+      panel.getByRole('table', { name: t('en', 'schemaMap.referencesCaption') }),
+    ).toBeVisible();
+  });
+
+  test('M3 features work in Japanese', async ({ page }) => {
+    await openApp(page, 'ja');
+    await openFixture(page, 'people.json');
+    const panel = page.getByRole('tabpanel');
+
+    await page.getByRole('tab', { name: t('ja', 'panel.table') }).click();
+    await expect(
+      panel.getByRole('table', {
+        name: t('ja', 'table.caption', { pointer: '/people', items: 2 }),
+      }),
+    ).toBeVisible();
+    await expect(panel.getByRole('status')).toHaveText(
+      t('ja', 'table.rows', { from: 1, to: 2, total: 2 }),
+    );
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('tab', { name: t('ja', 'panel.treemap') }).click();
+    await expect(
+      panel.getByRole('img', {
+        name: new RegExp(`^${t('ja', 'treemap.root')} のツリーマップ`),
+      }),
+    ).toBeVisible();
+    await panel.getByRole('radio', { name: t('ja', 'treemap.view.table') }).check();
+    await expect(
+      panel.getByRole('columnheader', { name: t('ja', 'treemap.column.share') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('tab', { name: t('ja', 'panel.diff') }).click();
+    await page.getByTestId('diff-input').setInputFiles(fixture('people-v2.json'));
+    await expect(panel.getByRole('status')).toHaveText(
+      `${t('ja', 'diff.changes', { count: 7 })} ${t('ja', 'diff.counts', {
+        added: 1,
+        removed: 0,
+        changed: 6,
+        moved: 0,
+      })}`,
+    );
+    await expect(
+      panel.getByRole('columnheader', { name: t('ja', 'diff.column.before') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('tab', { name: t('ja', 'panel.schema') }).click();
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    await panel.getByRole('radio', { name: t('ja', 'schema.view.references') }).check();
+    await expect(panel.getByRole('status').last()).toHaveText(
+      t('ja', 'schemaMap.referenceSummary', { count: 1, resolved: 1, unresolved: 0 }),
+    );
+    await expectNoAxeViolations(page);
+    await panel.getByRole('radio', { name: t('ja', 'schema.view.required') }).check();
+    await expect(
+      panel.getByRole('table', { name: t('ja', 'schemaMap.requiredCaption') }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

@@ -797,7 +797,7 @@ code {
 }
 
 .diff-key {
-  width: 18ch;
+  width: 26ch;
   font-family: var(--font-mono);
 }
 
