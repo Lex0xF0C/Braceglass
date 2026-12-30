@@ -60,6 +60,21 @@ export async function openFixture(page: Page, name: string): Promise<void> {
   await page.getByTestId('file-input').setInputFiles(fixture(name));
 }
 
+export function isFirefox(page: Page): boolean {
+  return page.context().browser()?.browserType().name() === 'firefox';
+}
+
+/**
+ * axe crashes the Firefox page on the Convert tab once a converted document is open (CI,
+ * 2026-12-30; the cause was not found, and excluding the textarea did not help). Chromium and
+ * WebKit check the same state.
+ */
+export async function expectNoAxeViolationsExceptFirefox(page: Page): Promise<void> {
+  if (!isFirefox(page)) {
+    await expectNoAxeViolations(page);
+  }
+}
+
 export async function expectNoAxeViolations(page: Page): Promise<void> {
   let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']);
   if (page.context().browser()?.browserType().name() === 'firefox') {

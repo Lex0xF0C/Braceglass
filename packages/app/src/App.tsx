@@ -12,8 +12,11 @@ import {
   DocumentClient,
   MAX_DIFF_LENGTH,
   MAX_VALIDATE_LENGTH,
+  MAX_XML_LENGTH,
   WorkerRequestError,
   type DiffOutcome,
+  type DocumentInput,
+  type FromXmlOutcome,
   type LocatedChange,
   type LocatedIssue,
   type LocatedDiagnostic,
@@ -43,6 +46,7 @@ import { baseName, downloadBlob, downloadText } from './download';
 import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
 import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
+import { ConvertPanel, type ConvertSettings, type ConvertStatus } from './panels/ConvertPanel';
 import { DiffPanel } from './panels/DiffPanel';
 import { ProblemsPanel } from './panels/ProblemsPanel';
 import { QueryPanel } from './panels/QueryPanel';
@@ -79,7 +83,8 @@ interface Notice {
   readonly params?: MessageParams;
 }
 
-type BottomTab = 'problems' | 'stats' | 'shape' | 'table' | 'treemap' | 'query' | 'schema' | 'diff';
+type BottomTab =
+  'problems' | 'stats' | 'shape' | 'table' | 'treemap' | 'query' | 'schema' | 'diff' | 'convert';
 const BOTTOM_TABS: readonly BottomTab[] = [
   'problems',
   'stats',
@@ -89,6 +94,7 @@ const BOTTOM_TABS: readonly BottomTab[] = [
   'query',
   'schema',
   'diff',
+  'convert',
 ];
 
 /** Query results listed (and marked in the editor) at most. */
@@ -107,7 +113,7 @@ const MAX_DIFF_CHANGES = 1000;
 /** Largest schema file accepted. */
 const MAX_SCHEMA_FILE = 8 * 1024 * 1024;
 
-const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,application/json,text/plain';
+const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,.xml,application/json,text/plain';
 
 function createClient(): DocumentClient {
   return new DocumentClient(
@@ -190,6 +196,12 @@ export function App({ initialLocale }: AppProps) {
   const [treemapPointer, setTreemapPointer] = useState('');
   const [treemapDepth, setTreemapDepth] = useState(2);
   const [treemapView, setTreemapView] = useState<TreemapView>('chart');
+  const [convertSettings, setConvertSettings] = useState<ConvertSettings>({
+    mapping: 'xpath',
+    dropWhitespace: true,
+  });
+  const [xmlText, setXmlText] = useState('');
+  const [convertStatus, setConvertStatus] = useState<ConvertStatus | null>(null);
   /** Compare again after each parse once the user has compared. */
   const recompare = useRef(false);
   const diffRef = useRef({ other: diffOther, arrayKey });
@@ -513,6 +525,12 @@ export function App({ initialLocale }: AppProps) {
   }
 
   async function openFile(file: File) {
+    if (/\.xml$/i.test(file.name)) {
+      // XML is converted (with the mapping chosen in the Convert tab) instead of parsed as JSON.
+      setBottomTab('convert');
+      await convertXmlFile(file);
+      return;
+    }
     const hint = formatHintForFileName(file.name);
     const tier = tierForLength(file.size);
     if (tier === 'too-large') {
@@ -856,6 +874,115 @@ export function App({ initialLocale }: AppProps) {
       downloadBlob(name, blob);
       setNotice({ kind: 'info', key: 'notice.imageSaved', params: { name } });
     }, 'image/png');
+  }
+
+  function exportXml() {
+    const summary = docRef.current.summary;
+    if (!summary?.ok) {
+      return;
+    }
+    setConvertStatus({ kind: 'busy' });
+    client()
+      .toXml(2)
+      .then((outcome) => {
+        if (!outcome.ok) {
+          setConvertStatus({
+            kind: 'error',
+            key: `convert.error.${outcome.reason}`,
+            params: { limit: formatSize(MAX_XML_LENGTH) },
+          });
+          return;
+        }
+        const name = `${baseName(docRef.current.name, 'document')}.xml`;
+        downloadText(name, outcome.xml, 'application/xml');
+        setConvertStatus({
+          kind: 'saved',
+          name,
+          escaped: outcome.escaped,
+          records: outcome.records,
+          comments: (summary.diagnosticCounts['strict.comment'] ?? 0) > 0,
+        });
+      })
+      .catch((error: unknown) => {
+        setConvertStatus(null);
+        reportFailure(error);
+      });
+  }
+
+  function describeXmlFailure(outcome: Exclude<FromXmlOutcome, { ok: true }>): ConvertStatus {
+    switch (outcome.reason) {
+      case 'xml':
+        return {
+          kind: 'error',
+          key: 'convert.error.xml',
+          params: {
+            line: formatNumber(outcome.line),
+            column: formatNumber(outcome.column),
+            message: t(`convert.error.code.${outcome.code}`, { name: outcome.name ?? '' }),
+          },
+        };
+      case 'encoding':
+        return {
+          kind: 'error',
+          key: 'convert.error.encoding',
+          params: { encoding: outcome.encoding },
+        };
+      default:
+        return {
+          kind: 'error',
+          key: 'convert.error.too-large',
+          params: { limit: formatSize(MAX_XML_LENGTH) },
+        };
+    }
+  }
+
+  /** Converts XML to JSON and opens the result as the document. */
+  async function convertXml(input: DocumentInput, source: string, target: string) {
+    setConvertStatus({ kind: 'busy' });
+    try {
+      const outcome = await client().fromXml({
+        input,
+        mapping: convertSettings.mapping,
+        indent: 2,
+        dropWhitespace: convertSettings.dropWhitespace,
+      });
+      if (!outcome.ok) {
+        setConvertStatus(describeXmlFailure(outcome));
+        return;
+      }
+      await openFile(new File([outcome.json], target, { type: 'application/json' }));
+      setConvertStatus({
+        kind: 'converted',
+        source,
+        target,
+        encoding: outcome.encoding,
+        losses: outcome.losses,
+      });
+    } catch (error) {
+      setConvertStatus(null);
+      reportFailure(error);
+    }
+  }
+
+  async function convertXmlFile(file: File) {
+    if (file.size > MAX_XML_LENGTH) {
+      setConvertStatus({
+        kind: 'error',
+        key: 'convert.error.too-large',
+        params: { limit: formatSize(MAX_XML_LENGTH) },
+      });
+      return;
+    }
+    try {
+      const bytes = await file.arrayBuffer();
+      await convertXml(
+        { type: 'bytes', bytes },
+        file.name,
+        `${baseName(file.name, 'converted')}.json`,
+      );
+    } catch {
+      setConvertStatus({ kind: 'error', key: 'convert.error.read', params: { name: file.name } });
+    }
   }
 
   function pickChange(change: LocatedChange) {
@@ -1228,6 +1355,26 @@ export function App({ initialLocale }: AppProps) {
                 onCompare={runDiff}
                 onExport={exportPatch}
                 onPick={pickChange}
+              />
+            ) : bottomTab === 'convert' ? (
+              <ConvertPanel
+                canExport={summary?.ok === true}
+                settings={convertSettings}
+                xmlText={xmlText}
+                status={convertStatus}
+                t={t}
+                formatNumber={formatNumber}
+                onExport={exportXml}
+                onSettings={setConvertSettings}
+                onXmlText={setXmlText}
+                onConvertText={() =>
+                  void convertXml(
+                    { type: 'text', text: xmlText },
+                    t('convert.pastedName'),
+                    'converted.json',
+                  )
+                }
+                onConvertFile={(file) => void convertXmlFile(file)}
               />
             ) : (
               <StatsPanel

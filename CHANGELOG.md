@@ -7,6 +7,17 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0015] - 2026-12-30
+
+- **Sync:** PR #17
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/xml.ts, packages/core/src/xmljson.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/ConvertPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, docs/adr/0008-xml-json-conversion.md, README.md, README.ja.md
+
+### Added
+
+- **XML ↔ JSON conversion (M4):** a Convert tab saves the document as the XML representation of JSON in W3C XPath Functions 3.1 (`fn:json-to-xml`) and converts XML back to JSON, either from that representation (`fn:xml-to-json`) or from any XML through JsonML. Number lexemes and duplicate keys survive; strings with characters that XML cannot carry use the escaped form. XML can be opened, dropped, or pasted; its encoding is read from the byte order mark or the XML declaration. Comments, processing instructions, the document type declaration, and white-space-only text that JSON does not hold are counted in the result (ADR-0008).
+- **`parseXml`** (`packages/core/src/xml.ts`): DOM-free XML 1.0 parser with offsets; document type declarations with an internal subset and undefined entities are refused.
+
 ## [DEV-0014] - 2026-12-30
 
 - **Sync:** PR #15

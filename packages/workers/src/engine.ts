@@ -41,6 +41,8 @@ import {
   type ShapeSummary,
   type TableCandidate,
   type TableLayout,
+  jsonToXml,
+  xmlToJson,
 } from '@braceglass/core';
 import {
   detectDraft,
@@ -57,6 +59,8 @@ import type {
   DiffRequestOptions,
   DiffSide,
   DocumentInput,
+  FromXmlOutcome,
+  FromXmlRequestOptions,
   LocatedDiagnostic,
   NodeLocation,
   OpenSummary,
@@ -70,6 +74,7 @@ import type {
   TableCsvOptions,
   TableOutcome,
   TableRequestOptions,
+  ToXmlOutcome,
   TreemapOutcome,
   TreemapRequestOptions,
   ValidateRequestOptions,
@@ -77,7 +82,8 @@ import type {
   TreeRow,
   TreeWindow,
 } from './protocol';
-import { MAX_DIFF_LENGTH, MAX_VALIDATE_LENGTH } from './protocol';
+import { MAX_DIFF_LENGTH, MAX_VALIDATE_LENGTH, MAX_XML_LENGTH } from './protocol';
+import { decodeXml } from './xmlDecode';
 
 const MAX_LABEL = 200;
 const MAX_RESTORED_EXPANSIONS = 500;
@@ -732,6 +738,52 @@ export class DocumentEngine {
 
   serialize(indent: number, sortKeys: boolean): string | null {
     return this.index ? serializeJson(this.index, this.source, { indent, sortKeys }) : null;
+  }
+
+  /** The open document as the XML representation of JSON (XPath Functions 3.1 §17.5). */
+  toXml(indent: number): ToXmlOutcome {
+    const index = this.index;
+    if (!index) {
+      return { ok: false, reason: 'no-document' };
+    }
+    if (this.source.length > MAX_XML_LENGTH) {
+      return { ok: false, reason: 'too-large' };
+    }
+    const result = jsonToXml(index, this.source, { indent });
+    return { ok: true, xml: result.xml, escaped: result.escaped, records: index.synthetic };
+  }
+
+  /** Converts XML to JSON text without touching the open document. */
+  fromXml(options: FromXmlRequestOptions): FromXmlOutcome {
+    const input = options.input;
+    let text: string;
+    let encoding = 'utf-8';
+    if (input.type === 'bytes') {
+      if (input.bytes.byteLength > MAX_XML_LENGTH) {
+        return { ok: false, reason: 'too-large' };
+      }
+      const decoded = decodeXml(input.bytes);
+      if (!decoded.ok) {
+        return { ok: false, reason: 'encoding', encoding: decoded.encoding };
+      }
+      text = decoded.text;
+      encoding = decoded.encoding;
+    } else {
+      if (input.text.length > MAX_XML_LENGTH) {
+        return { ok: false, reason: 'too-large' };
+      }
+      text = input.text;
+    }
+    const result = xmlToJson(text, {
+      mapping: options.mapping,
+      indent: options.indent,
+      dropWhitespace: options.dropWhitespace,
+    });
+    if (!result.ok) {
+      const at = offsetToLineColumn(computeLineStarts(text), result.offset);
+      return { ok: false, reason: 'xml', code: result.code, ...at, name: result.name ?? null };
+    }
+    return { ok: true, json: result.json, losses: result.losses, encoding };
   }
 }
 

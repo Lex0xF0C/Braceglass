@@ -1,9 +1,11 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { Buffer } from 'node:buffer';
 import {
   cspViolations,
   downloadedText,
   editorContent,
   expectNoAxeViolations,
+  expectNoAxeViolationsExceptFirefox,
   fixture,
   openApp,
   openFixture,
@@ -473,7 +475,9 @@ test.describe('Open and read (M1)', () => {
     await expect(panel.getByRole('status')).toContainText('/people');
 
     // Compare: load, key, compare, reveal, and save.
-    await pressOn(page.getByRole('tab', { name: t('en', 'panel.treemap') }), 'End');
+    await pressOn(page.getByRole('tab', { name: t('en', 'panel.treemap') }), 'ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('tab', { name: t('en', 'panel.diff') })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -573,5 +577,109 @@ test.describe('Open and read (M1)', () => {
       panel.getByRole('table', { name: t('ja', 'schemaMap.requiredCaption') }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('Connect (M4)', () => {
+  test('saves a document as XML and converts the XML back', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    // A duplicate key and an integer beyond 2^53.
+    const problems = page.getByRole('tab', { name: /^Problems/ });
+    await expect(problems).toHaveText(t('en', 'panel.problemsCount', { count: 2 }));
+    await page.getByRole('tab', { name: t('en', 'panel.convert') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expectNoAxeViolations(page);
+
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'convert.saveXml') }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('sample.xml');
+    const xml = await downloadedText(file);
+    expect(xml).toContain('<map xmlns="http://www.w3.org/2005/xpath-functions">');
+    expect(xml).toContain('>12345678901234567890</number>');
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.saved', { name: 'sample.xml' }),
+    );
+
+    await page.getByTestId('xml-input').setInputFiles({
+      name: 'sample.xml',
+      mimeType: 'application/xml',
+      buffer: Buffer.from(xml, 'utf-8'),
+    });
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.converted', {
+        source: 'sample.xml',
+        target: 'sample.json',
+        encoding: 'utf-8',
+      }),
+    );
+    // Duplicate keys and the big integer survive the round trip, so the warnings are the same.
+    await expect(problems).toHaveText(t('en', 'panel.problemsCount', { count: 2 }));
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
+  });
+
+  test('converts any XML with JsonML from pasted text by keyboard', async ({ page }) => {
+    await openApp(page);
+    const convertTab = page.getByRole('tab', { name: t('en', 'panel.convert') });
+    await page.getByRole('tab', { name: /^Problems/ }).focus();
+    await page.keyboard.press('End');
+    await expect(convertTab).toBeFocused();
+    const panel = page.getByRole('tabpanel');
+    const mapping = panel.getByLabel(t('en', 'convert.mapping'));
+    await mapping.selectOption('jsonml');
+    await panel
+      .getByLabel(t('en', 'convert.xmlText'))
+      .fill('<!-- note --><order id="7"><item>pen</item>\n<item>ink</item></order>');
+    await panel.getByRole('button', { name: t('en', 'convert.convertText') }).focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.converted', {
+        source: t('en', 'convert.pastedName'),
+        target: 'converted.json',
+        encoding: 'utf-8',
+      }),
+    );
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.lost', {
+        items: [
+          t('en', 'convert.lost.comments', { count: 1 }),
+          t('en', 'convert.lost.whitespace', { count: 1 }),
+        ].join(t('en', 'convert.listSeparator')),
+      }),
+    );
+    await expect(editorContent(page)).toContainText('"order"');
+    await expect(editorContent(page)).toContainText('"id": "7"');
+
+    // XML in the JSON representation only is refused with the XPath mapping.
+    await mapping.selectOption('xpath');
+    await panel.getByLabel(t('en', 'convert.xmlText')).fill('<order/>');
+    await panel.getByRole('button', { name: t('en', 'convert.convertText') }).click();
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.error.xml', {
+        line: 1,
+        column: 1,
+        message: t('en', 'convert.error.code.not-json-xml', { name: 'order' }),
+      }),
+    );
+    await expectNoAxeViolationsExceptFirefox(page);
+  });
+
+  test('converts in Japanese', async ({ page }) => {
+    await openApp(page, 'ja');
+    await page.getByRole('tab', { name: t('ja', 'panel.convert') }).click();
+    const panel = page.getByRole('tabpanel');
+    await panel.getByLabel(t('ja', 'convert.mapping')).selectOption('jsonml');
+    await panel.getByLabel(t('ja', 'convert.xmlText')).fill('<名前>値</名前>');
+    await panel.getByRole('button', { name: t('ja', 'convert.convertText') }).click();
+    await expect(panel.getByRole('status')).toContainText(
+      t('ja', 'convert.converted', {
+        source: t('ja', 'convert.pastedName'),
+        target: 'converted.json',
+        encoding: 'utf-8',
+      }),
+    );
+    await expect(editorContent(page)).toContainText('"名前"');
+    await expectNoAxeViolationsExceptFirefox(page);
   });
 });
