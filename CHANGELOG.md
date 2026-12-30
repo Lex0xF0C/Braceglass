@@ -5,7 +5,13 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+### Added
+
+- **End-to-end tests in three browsers (M3):** the feature specs now run in Chromium, Firefox, and WebKit (performance budgets, size tiers, and offline support stay in Chromium). New tests use every M3 feature by keyboard and in Japanese, with axe checks. In Firefox, axe skips the inside of the two charts, which crashed the page there; the charts keep their titles and table alternatives.
+
+### Changed
+
+- **Compare tab:** the member-name field is wide enough for its placeholder.
 
 ## [DEV-0013] - 2026-12-29
 
@@ -14,8 +20,6 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 - **Refs:** packages/schema/src/map.ts, packages/schema/src/index.ts, packages/viz/src/graph.ts, packages/viz/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/SchemaPanel.tsx, packages/app/src/panels/SchemaMapPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, README.md, README.ja.md
 
 ### Added
-
-- **End-to-end tests in three browsers (M3):** the feature specs now run in Chromium, Firefox, and WebKit (performance budgets, size tiers, and offline support stay in Chromium). New tests use every M3 feature by keyboard and in Japanese, with axe checks.
 
 - **Schema reading (M3):** the Schema tab has four views: Validation, References, Definitions, and Required properties. References shows the `$ref`, `$dynamicRef`, and `$recursiveRef` graph between the loaded files and their definitions as a drawing (up to 150 nodes) and a table that lists every reference with its target or why it is unresolved; Definitions lists the entries of `$defs` and `definitions` with title, type, and how often they are referenced; Required properties lists every property of every schema with `properties`, whether it is required, its type, and its reference. The views work without an open document.
 - **`readSchemas`** (`packages/schema/src/map.ts`): walks subschemas through applicator keywords only and resolves references like the validator does (`$id`, draft-04 `id`, embedded resources, JSON Pointer fragments, `$anchor`, plain-name `id` fragments), never fetching. **`layoutGraph`** (`packages/viz/src/graph.ts`): layered graph layout with cycle breaking and barycenter ordering.

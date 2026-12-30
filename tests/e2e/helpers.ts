@@ -61,9 +61,13 @@ export async function openFixture(page: Page, name: string): Promise<void> {
 }
 
 export async function expectNoAxeViolations(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-    .analyze();
+  let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']);
+  if (page.context().browser()?.browserType().name() === 'firefox') {
+    // axe crashed the Firefox page while analysing the charts' SVG text (CI, 2026-12-29). The
+    // charts are images with a title and a table alternative; Chromium and WebKit still check them.
+    builder = builder.exclude('svg[role="img"]');
+  }
+  const results = await builder.analyze();
   expect(
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
   ).toEqual([]);
