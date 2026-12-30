@@ -82,6 +82,12 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
     // charts are images with a title and a table alternative; Chromium and WebKit still check them.
     builder = builder.exclude('svg[role="img"]');
   }
+  if (page.context().browser()?.browserType().name() === 'webkit') {
+    // WebKit does not report the editor's contenteditable text area as focusable, so axe flags the
+    // editor's scroller once the text overflows (CI, 2026-12-30). The text area is a tab stop in
+    // every browser; Chromium and Firefox still run this rule.
+    builder = builder.disableRules(['scrollable-region-focusable']);
+  }
   const results = await builder.analyze();
   expect(
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
