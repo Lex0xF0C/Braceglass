@@ -5,6 +5,12 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0019] - 2026-12-30
+
+- **Sync:** PR #21
+- **Tool:** Claude Code
 - **Refs:** docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md
 
 ### Changed
