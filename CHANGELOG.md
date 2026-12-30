@@ -5,7 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+- **Refs:** docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md
+
+### Changed
+
+- **Plan:** M4 status, the own XML parser and ZIP code in the dependency table, the name check before v1 (GitHub and web searches; npm and trademark registers left to the maintainer), and the terms found for the CSAF and SARIF schemas, which stay unbundled.
 
 ## [DEV-0018] - 2026-12-30
 

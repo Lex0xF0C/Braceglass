@@ -25,7 +25,7 @@ Braceglass は、JSON 文書の構造を解析し可視化する、ブラウザ�
 - **整える:** 数値や文字列の書き方を変えずに、整形、圧縮、キーの並べ替えができます。
 - **大きなファイル:** 8 MB まではすべて編集でき、48 MB まではエディタが読み取り専用、128 MB まではツリー・問題・統計が使えます。[`docs/performance.md`](./docs/performance.md) を参照してください。
 
-ほかの機能はマイルストーンごとに追加します。[`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md) を参照してください。
+計画と各マイルストーンの状況は [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md) にあります。
 
 ## 開発
 
