@@ -19,3 +19,14 @@ export {
   type ValidationIssue,
 } from './validate';
 export { schemaCoverage, type SchemaCoverage } from './keywords';
+export {
+  readSchemas,
+  type RefKeyword,
+  type RequiredRow,
+  type SchemaDefinition,
+  type SchemaGraphEdge,
+  type SchemaGraphNode,
+  type SchemaMap,
+  type SchemaMapOptions,
+  type SchemaReference,
+} from './map';

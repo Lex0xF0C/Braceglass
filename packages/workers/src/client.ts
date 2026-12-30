@@ -12,6 +12,8 @@ import type {
   NodeLocation,
   OpenSummary,
   QueryOutcome,
+  SchemaFileInput,
+  SchemaMapOutcome,
   TableCsvOptions,
   TableOutcome,
   TableRequestOptions,
@@ -261,6 +263,15 @@ export class DocumentClient {
   async treemap(options: TreemapRequestOptions): Promise<TreemapOutcome> {
     const result = await this.send({ op: 'treemap', options }, this.openTimeoutMs);
     if (result.op !== 'treemap') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
+  }
+
+  /** Reference graph, definitions, and required properties of schema files. */
+  async schemaMap(schemas: readonly SchemaFileInput[]): Promise<SchemaMapOutcome> {
+    const result = await this.send({ op: 'schemaMap', schemas }, this.openTimeoutMs);
+    if (result.op !== 'schemaMap') {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.outcome;

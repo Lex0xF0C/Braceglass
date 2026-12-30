@@ -23,6 +23,7 @@ import {
   type QueryHit,
   type QueryOutcome,
   type SchemaFileInput,
+  type SchemaMapOutcome,
   type TableOutcome,
   type TreemapOutcome,
   type ValidationOutcome,
@@ -45,7 +46,8 @@ import { Breadcrumb } from './panels/Breadcrumb';
 import { DiffPanel } from './panels/DiffPanel';
 import { ProblemsPanel } from './panels/ProblemsPanel';
 import { QueryPanel } from './panels/QueryPanel';
-import { SchemaPanel, type SchemaSettings } from './panels/SchemaPanel';
+import { SchemaMapPanel } from './panels/SchemaMapPanel';
+import { SchemaPanel, type SchemaSettings, type SchemaView } from './panels/SchemaPanel';
 import { ShapePanel } from './panels/ShapePanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { TablePanel, type CsvSettings } from './panels/TablePanel';
@@ -148,6 +150,12 @@ export function App({ initialLocale }: AppProps) {
   });
   /** `undefined` while validating. */
   const [validation, setValidation] = useState<ValidationOutcome | null | undefined>(null);
+  const [schemaView, setSchemaView] = useState<SchemaView>('validate');
+  /** Reading of `files` (graph, definitions, required properties); `undefined` while reading. */
+  const [schemaMap, setSchemaMap] = useState<{
+    readonly files: readonly SchemaFileInput[];
+    readonly outcome: SchemaMapOutcome | undefined;
+  } | null>(null);
   /** Validate again after each parse once the user has asked for validation. */
   const revalidate = useRef(false);
   const schemaRef = useRef({ files: schemaFiles, settings: schemaSettings });
@@ -291,6 +299,31 @@ export function App({ initialLocale }: AppProps) {
         reportFailure(error);
       });
   }, [bottomTab, doc.summary]);
+
+  // Read the schema files when a reading view is shown, once per set of files.
+  useEffect(() => {
+    if (
+      bottomTab !== 'schema' ||
+      schemaView === 'validate' ||
+      schemaFiles.length === 0 ||
+      schemaMap?.files === schemaFiles
+    ) {
+      return;
+    }
+    const files = schemaFiles;
+    setSchemaMap({ files, outcome: undefined });
+    client()
+      .schemaMap(files)
+      .then((outcome) => {
+        if (schemaRef.current.files === files) {
+          setSchemaMap({ files, outcome });
+        }
+      })
+      .catch((error: unknown) => {
+        setSchemaMap(null);
+        reportFailure(error);
+      });
+  }, [bottomTab, schemaView, schemaFiles]);
 
   // Measure the treemap when its tab is shown, for the current document, value, and depth.
   useEffect(() => {
@@ -1103,6 +1136,25 @@ export function App({ initialLocale }: AppProps) {
             ) : bottomTab === 'schema' ? (
               <SchemaPanel
                 files={schemaFiles}
+                view={schemaView}
+                onView={setSchemaView}
+                reading={
+                  schemaView === 'validate' ? null : (
+                    <SchemaMapPanel
+                      view={schemaView}
+                      outcome={
+                        schemaFiles.length === 0
+                          ? null
+                          : schemaMap?.files === schemaFiles
+                            ? schemaMap.outcome
+                            : undefined
+                      }
+                      t={t}
+                      tCount={tCount}
+                      formatNumber={formatNumber}
+                    />
+                  )
+                }
                 settings={schemaSettings}
                 outcome={summary?.ok ? validation : null}
                 canValidate={summary?.ok === true}
