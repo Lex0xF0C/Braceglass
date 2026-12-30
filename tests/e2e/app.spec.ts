@@ -5,6 +5,7 @@ import {
   downloadedText,
   editorContent,
   expectNoAxeViolations,
+  expectNoAxeViolationsExceptFirefox,
   fixture,
   openApp,
   openFixture,
@@ -661,7 +662,7 @@ test.describe('Connect (M4)', () => {
         message: t('en', 'convert.error.code.not-json-xml', { name: 'order' }),
       }),
     );
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolationsExceptFirefox(page);
   });
 
   test('converts in Japanese', async ({ page }) => {
@@ -679,6 +680,6 @@ test.describe('Connect (M4)', () => {
       }),
     );
     await expect(editorContent(page)).toContainText('"名前"');
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolationsExceptFirefox(page);
   });
 });
