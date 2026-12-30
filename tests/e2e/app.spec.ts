@@ -747,7 +747,7 @@ test.describe('Connect (M4)', () => {
     ).toHaveValue('people.schema.json');
     await expectNoAxeViolations(page);
 
-    await documents.getByRole('button', { name: 'sample.json' }).click();
+    await documents.getByRole('button', { name: 'sample.json', exact: true }).click();
     await expect(editorContent(page)).toContainText('Corner shop');
 
     const download = page.waitForEvent('download');
