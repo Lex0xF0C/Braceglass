@@ -13,6 +13,7 @@ import type {
   JsonPathErrorCode,
   JsonStats,
   NodeKind,
+  ProfileMatch,
   ShapeSummary,
   SizeNode,
   TableCandidate,
@@ -46,6 +47,8 @@ export type OpenSummary =
       readonly diagnostics: readonly LocatedDiagnostic[];
       readonly diagnosticCounts: Readonly<Partial<Record<DiagnosticCode, number>>>;
       readonly stats: JsonStats;
+      /** Recognized domain profile (CSAF, SARIF, CycloneDX, SPDX), or null. */
+      readonly profile: ProfileMatch | null;
       readonly nodeCount: number;
       /** Rows in the tree with the current expansion (the root starts expanded). */
       readonly visibleRows: number;

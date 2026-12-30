@@ -682,4 +682,35 @@ test.describe('Connect (M4)', () => {
     await expect(editorContent(page)).toContainText('"名前"');
     await expectNoAxeViolationsExceptFirefox(page);
   });
+
+  test('recognizes a CSAF advisory and summarizes it', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'advisory.csaf.json');
+    await expect(page.getByTestId('profile')).toHaveText(
+      t('en', 'profile.status', { name: 'CSAF', version: '2.0' }),
+    );
+    await page.getByRole('tab', { name: t('en', 'panel.stats') }).click();
+    const panel = page.getByRole('tabpanel');
+    const table = panel.getByRole('table', {
+      name: t('en', 'profile.caption', { name: 'CSAF', version: '2.0' }),
+    });
+    await expect(
+      table.getByRole('row', { name: new RegExp(t('en', 'profile.fact.products')) }),
+    ).toContainText('2');
+    await table.getByRole('button', { name: 'EXAMPLE-2026-0001' }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/document/tracking/id');
+    await expect(panel.getByText(t('en', 'profile.schemaNote', { name: 'CSAF' }))).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('combobox', { name: t('en', 'toolbar.language') }).selectOption('ja');
+    await expect(
+      panel.getByRole('table', {
+        name: t('ja', 'profile.caption', { name: 'CSAF', version: '2.0' }),
+      }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole('rowheader', { name: t('ja', 'profile.fact.vulnerabilities') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
 });

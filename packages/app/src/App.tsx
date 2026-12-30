@@ -1379,6 +1379,7 @@ export function App({ initialLocale }: AppProps) {
             ) : (
               <StatsPanel
                 stats={summary?.ok ? summary.stats : null}
+                profile={summary?.ok ? summary.profile : null}
                 t={t}
                 formatNumber={formatNumber}
                 onPointer={revealPointer}
@@ -1391,6 +1392,14 @@ export function App({ initialLocale }: AppProps) {
       <footer class="statusbar">
         <span class="statusbar-group">
           {formatLabel ? <span data-testid="format">{formatLabel}</span> : null}
+          {summary?.ok && summary.profile ? (
+            <span data-testid="profile">
+              {t('profile.status', {
+                name: t(`profile.name.${summary.profile.id}`),
+                version: summary.profile.version,
+              })}
+            </span>
+          ) : null}
           {summary ? <span>{formatSize(summary.length)}</span> : null}
           {summary ? <span data-testid="tier">{t(`tier.${doc.tier}`)}</span> : null}
           {summary ? (

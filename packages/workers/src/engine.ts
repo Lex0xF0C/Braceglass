@@ -11,6 +11,7 @@ import {
   computeShape,
   evaluateJsonPath,
   computeStats,
+  detectProfile,
   diffJson,
   formatJsonPatch,
   indexInParent,
@@ -175,6 +176,7 @@ export class DocumentEngine {
     const index = result.index;
     this.index = index;
     const stats = computeStats(index, text);
+    const profile = detectProfile(index, text);
     const t3 = now();
     this.expand(index.root);
     for (const pointer of previousPointers) {
@@ -187,6 +189,7 @@ export class DocumentEngine {
       ...base,
       ok: true,
       stats,
+      profile,
       nodeCount: index.count,
       visibleRows: this.visibleSize(index.root),
       timings: { decodeMs: t1 - t0, parseMs: t2 - t1, statsMs: t3 - t2 },

@@ -1137,3 +1137,13 @@ code {
 .convert-status {
   padding: 4px 0;
 }
+
+.profile-table th[scope='row'] {
+  font-weight: normal;
+  text-align: left;
+}
+
+.profile-note {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+}
