@@ -123,3 +123,22 @@ export {
   type XmlToJsonResult,
 } from './xmljson';
 export { detectProfile, type ProfileFact, type ProfileId, type ProfileMatch } from './profiles';
+export {
+  PROJECT_MANIFEST,
+  projectArchiveFiles,
+  projectFromFiles,
+  safeFileName,
+  uniqueName,
+  type Project,
+  type ProjectDocument,
+  type ProjectFile,
+} from './project';
+export {
+  crc32,
+  readZip,
+  utf8Encode,
+  writeZip,
+  type ZipEntry,
+  type ZipEntryInput,
+  type ZipErrorCode,
+} from './zip';

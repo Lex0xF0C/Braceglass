@@ -7,6 +7,16 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0017] - 2026-12-30
+
+- **Sync:** PR #19
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/project.ts, packages/core/src/zip.ts, packages/core/src/index.ts, packages/app/src/project/, packages/app/src/panels/ProjectPanel.tsx, packages/app/src/App.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, README.md, README.ja.md
+
+### Added
+
+- **Projects (M4):** a Project tab keeps several documents together with the schema files of the Schema tab and the schema chosen for each document. Projects are saved in this browser (IndexedDB) and listed for opening or deleting, or exported to and imported from ZIP files with a `braceglass-project.json` manifest; archives without a manifest are read by file name. ZIP reading and writing (stored and DEFLATE entries through the browser's compression streams, UTF-8 names, CRC checks; no ZIP64 or encryption; unsafe paths, more than 500 files, or more than 128 MiB unpacked are refused) is in `packages/core/src/zip.ts`, the project format in `packages/core/src/project.ts`.
+
 ## [DEV-0016] - 2026-12-30
 
 - **Sync:** PR #18

@@ -5,6 +5,9 @@ import {
   type FormatHint,
   type LocaleCode,
   type MessageParams,
+  type Project,
+  type ProjectDocument,
+  safeFileName,
   type ShapeSummary,
   type TableCandidate,
 } from '@braceglass/core';
@@ -49,6 +52,15 @@ import { Breadcrumb } from './panels/Breadcrumb';
 import { ConvertPanel, type ConvertSettings, type ConvertStatus } from './panels/ConvertPanel';
 import { DiffPanel } from './panels/DiffPanel';
 import { ProblemsPanel } from './panels/ProblemsPanel';
+import { ProjectPanel, type ProjectStatus } from './panels/ProjectPanel';
+import { exportProjectZip, importProjectZip } from './project/archive';
+import {
+  deleteProject,
+  listProjects,
+  loadProject,
+  saveProject,
+  type SavedProjectInfo,
+} from './project/store';
 import { QueryPanel } from './panels/QueryPanel';
 import { SchemaMapPanel } from './panels/SchemaMapPanel';
 import { SchemaPanel, type SchemaSettings, type SchemaView } from './panels/SchemaPanel';
@@ -84,7 +96,16 @@ interface Notice {
 }
 
 type BottomTab =
-  'problems' | 'stats' | 'shape' | 'table' | 'treemap' | 'query' | 'schema' | 'diff' | 'convert';
+  | 'problems'
+  | 'stats'
+  | 'shape'
+  | 'table'
+  | 'treemap'
+  | 'query'
+  | 'schema'
+  | 'diff'
+  | 'convert'
+  | 'project';
 const BOTTOM_TABS: readonly BottomTab[] = [
   'problems',
   'stats',
@@ -95,6 +116,7 @@ const BOTTOM_TABS: readonly BottomTab[] = [
   'schema',
   'diff',
   'convert',
+  'project',
 ];
 
 /** Query results listed (and marked in the editor) at most. */
@@ -112,6 +134,9 @@ const TREEMAP_MAX_NODES = 1500;
 const MAX_DIFF_CHANGES = 1000;
 /** Largest schema file accepted. */
 const MAX_SCHEMA_FILE = 8 * 1024 * 1024;
+/** Largest document added to a project, and largest project. */
+const MAX_PROJECT_DOCUMENT = 48 * 1024 * 1024;
+const MAX_PROJECT_SIZE = 128 * 1024 * 1024;
 
 const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,.xml,application/json,text/plain';
 
@@ -202,6 +227,16 @@ export function App({ initialLocale }: AppProps) {
   });
   const [xmlText, setXmlText] = useState('');
   const [convertStatus, setConvertStatus] = useState<ConvertStatus | null>(null);
+  const [project, setProject] = useState<{
+    readonly name: string;
+    readonly documents: readonly ProjectDocument[];
+    readonly active: string | null;
+  }>({ name: '', documents: [], active: null });
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const [savedProjects, setSavedProjects] = useState<readonly SavedProjectInfo[] | null>(null);
+  const [projectStatus, setProjectStatus] = useState<ProjectStatus | null>(null);
+  const [projectBusy, setProjectBusy] = useState(false);
   /** Compare again after each parse once the user has compared. */
   const recompare = useRef(false);
   const diffRef = useRef({ other: diffOther, arrayKey });
@@ -230,6 +265,10 @@ export function App({ initialLocale }: AppProps) {
   const pluralRules = useMemo(() => new Intl.PluralRules(locale), [locale]);
   const percentFormat = useMemo(
     () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    [locale],
+  );
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     [locale],
   );
   const formatNumber = (value: number) => numberFormat.format(value);
@@ -366,6 +405,13 @@ export function App({ initialLocale }: AppProps) {
         reportFailure(error);
       });
   }, [bottomTab, doc.summary, treemapPointer, treemapDepth]);
+
+  // List the projects saved in this browser when the Project tab is shown.
+  useEffect(() => {
+    if (bottomTab === 'project') {
+      refreshSaved();
+    }
+  }, [bottomTab]);
 
   // Validate again after a new parse, when the user has validated before.
   useEffect(() => {
@@ -985,6 +1031,313 @@ export function App({ initialLocale }: AppProps) {
     }
   }
 
+  function refreshSaved() {
+    listProjects()
+      .then(setSavedProjects)
+      .catch(() => setSavedProjects(null));
+  }
+
+  function updateProject(next: typeof project) {
+    projectRef.current = next;
+    setProject(next);
+  }
+
+  /** The project's documents with the editor's text for the open one (if it belongs to the project). */
+  function syncedDocuments(): readonly ProjectDocument[] {
+    const current = projectRef.current;
+    const editor = editorRef.current;
+    if (
+      current.active === null ||
+      docRef.current.name !== current.active ||
+      docRef.current.tier === 'huge' ||
+      !editor
+    ) {
+      return current.documents;
+    }
+    const text = editor.getText();
+    return current.documents.map((document) =>
+      document.name === current.active ? { ...document, text } : document,
+    );
+  }
+
+  function currentProject(): Project {
+    const current = projectRef.current;
+    return {
+      name: current.name.trim() === '' ? t('project.untitled') : current.name.trim(),
+      documents: syncedDocuments(),
+      schemas: schemaRef.current.files,
+      active: current.active,
+    };
+  }
+
+  function projectTooLarge(documents: readonly ProjectDocument[]): boolean {
+    const total = documents.reduce((sum, document) => sum + document.text.length, 0);
+    if (total > MAX_PROJECT_SIZE) {
+      setProjectStatus({
+        kind: 'error',
+        key: 'project.error.tooLarge',
+        params: { limit: formatSize(MAX_PROJECT_SIZE) },
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function addCurrentToProject() {
+    const editor = editorRef.current;
+    if (!editor || docRef.current.tier === 'huge') {
+      return;
+    }
+    const name = safeFileName(docRef.current.name ?? 'untitled.json');
+    const { files, settings } = schemaRef.current;
+    const current = projectRef.current;
+    const existing = current.documents.find((document) => document.name === name);
+    const entry: ProjectDocument = {
+      name,
+      text: editor.getText(),
+      schema: existing ? existing.schema : (files[settings.main]?.name ?? null),
+    };
+    const documents = existing
+      ? current.documents.map((document) => (document.name === name ? entry : document))
+      : [...current.documents, entry];
+    if (projectTooLarge(documents)) {
+      return;
+    }
+    if (docRef.current.name !== name) {
+      setDoc((previous) => ({ ...previous, name }));
+      docRef.current = { ...docRef.current, name };
+    }
+    updateProject({ ...current, documents, active: name });
+    setProjectStatus({
+      kind: 'info',
+      key: existing ? 'project.updated' : 'project.added',
+      params: { name },
+    });
+  }
+
+  async function addFilesToProject(picked: readonly File[]) {
+    const tooLarge = picked.find((file) => file.size > MAX_PROJECT_DOCUMENT);
+    if (tooLarge) {
+      setProjectStatus({
+        kind: 'error',
+        key: 'project.error.documentTooLarge',
+        params: { name: tooLarge.name, limit: formatSize(MAX_PROJECT_DOCUMENT) },
+      });
+      return;
+    }
+    try {
+      const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+      const loaded = await Promise.all(
+        picked.map(async (file) => ({
+          name: safeFileName(file.name),
+          text: decoder.decode(await file.arrayBuffer()),
+        })),
+      );
+      const current = projectRef.current;
+      const names = new Set(loaded.map((file) => file.name));
+      const kept = current.documents.filter((document) => !names.has(document.name));
+      const replaced = new Map(
+        current.documents.map((document) => [document.name, document.schema]),
+      );
+      const documents = [
+        ...kept,
+        ...loaded.map((file) => ({ ...file, schema: replaced.get(file.name) ?? null })),
+      ];
+      if (projectTooLarge(documents)) {
+        return;
+      }
+      updateProject({ ...current, documents });
+      setProjectStatus({
+        kind: 'info',
+        key: 'project.filesAdded',
+        params: { names: loaded.map((file) => file.name).join(', ') },
+      });
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.read' });
+    }
+  }
+
+  /** Opens a project document in the editor and selects its schema. */
+  async function openProjectDocument(name: string, documents = syncedDocuments()) {
+    const document = documents.find((entry) => entry.name === name);
+    if (!document) {
+      return;
+    }
+    updateProject({ ...projectRef.current, documents, active: name });
+    await openFile(new File([document.text], document.name, { type: 'application/json' }));
+    const files = schemaRef.current.files;
+    const main =
+      document.schema === null ? -1 : files.findIndex((file) => file.name === document.schema);
+    if (main >= 0) {
+      const settings = { ...schemaRef.current.settings, main };
+      schemaRef.current = { ...schemaRef.current, settings };
+      setSchemaSettings(settings);
+    }
+  }
+
+  function removeFromProject(name: string) {
+    const current = projectRef.current;
+    updateProject({
+      ...current,
+      documents: current.documents.filter((document) => document.name !== name),
+      active: current.active === name ? null : current.active,
+    });
+    setProjectStatus({ kind: 'info', key: 'project.removed', params: { name } });
+  }
+
+  function setProjectSchema(name: string, schema: string | null) {
+    const current = projectRef.current;
+    updateProject({
+      ...current,
+      documents: current.documents.map((document) =>
+        document.name === name ? { ...document, schema } : document,
+      ),
+    });
+    if (name === current.active && docRef.current.name === name && schema !== null) {
+      const main = schemaRef.current.files.findIndex((file) => file.name === schema);
+      if (main >= 0) {
+        const settings = { ...schemaRef.current.settings, main };
+        schemaRef.current = { ...schemaRef.current, settings };
+        setSchemaSettings(settings);
+        setValidation(null);
+      }
+    }
+  }
+
+  function newProject() {
+    if (projectRef.current.documents.length > 0 && !window.confirm(t('project.confirmNew'))) {
+      return;
+    }
+    updateProject({ name: '', documents: [], active: null });
+    clearSchemas();
+    setProjectStatus({ kind: 'info', key: 'project.cleared' });
+  }
+
+  /** Replaces the project, its schema files, and the open document. */
+  async function applyProject(next: Project, key: string) {
+    updateProject({ name: next.name, documents: next.documents, active: next.active });
+    revalidate.current = false;
+    schemaRef.current = {
+      files: next.schemas,
+      settings: { ...schemaRef.current.settings, main: 0 },
+    };
+    setSchemaFiles(next.schemas);
+    setSchemaSettings(schemaRef.current.settings);
+    setValidation(null);
+    if (next.active !== null) {
+      await openProjectDocument(next.active, next.documents);
+    }
+    setProjectStatus({
+      kind: 'info',
+      key,
+      params: {
+        name: next.name,
+        documents: formatNumber(next.documents.length),
+        schemas: formatNumber(next.schemas.length),
+      },
+    });
+  }
+
+  async function exportProject() {
+    setProjectBusy(true);
+    try {
+      const current = currentProject();
+      const blob = await exportProjectZip(current);
+      const name = `${safeFileName(current.name)}.zip`;
+      downloadBlob(name, blob);
+      setProjectStatus({ kind: 'info', key: 'project.exported', params: { name } });
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.export' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function importProject(file: File) {
+    if (file.size > MAX_PROJECT_SIZE) {
+      setProjectStatus({
+        kind: 'error',
+        key: 'project.error.tooLarge',
+        params: { limit: formatSize(MAX_PROJECT_SIZE) },
+      });
+      return;
+    }
+    setProjectBusy(true);
+    try {
+      const outcome = await importProjectZip(
+        await file.arrayBuffer(),
+        baseName(file.name, 'project'),
+      );
+      if (!outcome.ok) {
+        setProjectStatus({
+          kind: 'error',
+          key: `project.error.zip.${outcome.code}`,
+          params: { name: outcome.name ?? file.name },
+        });
+        return;
+      }
+      await applyProject(outcome.project, 'project.imported');
+      if (outcome.skipped.length > 0) {
+        setProjectStatus({
+          kind: 'info',
+          key: 'project.importedSkipped',
+          params: {
+            name: outcome.project.name,
+            documents: formatNumber(outcome.project.documents.length),
+            schemas: formatNumber(outcome.project.schemas.length),
+            skipped: outcome.skipped.join(', '),
+          },
+        });
+      }
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.read' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function saveCurrentProject() {
+    setProjectBusy(true);
+    try {
+      const current = currentProject();
+      await saveProject(current);
+      updateProject({ ...projectRef.current, name: current.name, documents: current.documents });
+      setProjectStatus({ kind: 'info', key: 'project.saved', params: { name: current.name } });
+      refreshSaved();
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.storage' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function openSavedProject(name: string) {
+    setProjectBusy(true);
+    try {
+      const record = await loadProject(name);
+      if (record) {
+        await applyProject(record, 'project.loaded');
+      }
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.storage' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function deleteSavedProject(name: string) {
+    if (!window.confirm(t('project.confirmDelete', { name }))) {
+      return;
+    }
+    try {
+      await deleteProject(name);
+      setProjectStatus({ kind: 'info', key: 'project.deleted', params: { name } });
+      refreshSaved();
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.storage' });
+    }
+  }
+
   function pickChange(change: LocatedChange) {
     revealPointer(change.anchor);
   }
@@ -1355,6 +1708,33 @@ export function App({ initialLocale }: AppProps) {
                 onCompare={runDiff}
                 onExport={exportPatch}
                 onPick={pickChange}
+              />
+            ) : bottomTab === 'project' ? (
+              <ProjectPanel
+                name={project.name}
+                documents={project.documents}
+                active={doc.name === project.active ? project.active : null}
+                schemaNames={schemaFiles.map((file) => file.name)}
+                canAdd={summary !== null && doc.tier !== 'huge'}
+                saved={savedProjects}
+                status={projectStatus}
+                busy={projectBusy || busy}
+                t={t}
+                formatNumber={formatNumber}
+                formatSize={formatSize}
+                formatDate={(time) => dateFormat.format(new Date(time))}
+                onName={(name) => updateProject({ ...projectRef.current, name })}
+                onAddCurrent={addCurrentToProject}
+                onAddFiles={(files) => void addFilesToProject(files)}
+                onOpen={(name) => void openProjectDocument(name)}
+                onRemove={removeFromProject}
+                onSchema={setProjectSchema}
+                onNew={newProject}
+                onExport={() => void exportProject()}
+                onImport={(file) => void importProject(file)}
+                onSave={() => void saveCurrentProject()}
+                onOpenSaved={(name) => void openSavedProject(name)}
+                onDeleteSaved={(name) => void deleteSavedProject(name)}
               />
             ) : bottomTab === 'convert' ? (
               <ConvertPanel
