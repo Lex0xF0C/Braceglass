@@ -55,7 +55,8 @@ packages/app/      Vite + Preact app: UI, i18n wiring, browser adapters.
 packages/schema/   JSON Schema adapter (@cfworker/json-schema, ADR-0006), local $ref resolution, suite runner.
 packages/workers/  Document worker (source text, parse index, tree expansion) and its typed client.
 packages/viz/      Layout math for the treemap and the schema reference graph, DOM-free.
-profiles/<id>/     (planned, M4) Domain profiles (CSAF, SARIF, ...) with PROVENANCE.md.
+profiles/<id>/     (only once redistribution terms are verified) bundled profile schemas with PROVENANCE.md.
+                   Profile recognition itself lives in packages/core/src/profiles.ts.
 locales/           en.json (source of truth), ja.json.
 tests/e2e/         Playwright + axe specs; tests/fixtures/ holds small documents with a README.
 scripts/           Cross-platform Node check scripts and their tests.

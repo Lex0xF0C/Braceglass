@@ -1,0 +1,48 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "publisher": {
+      "category": "vendor",
+      "name": "Example Product Security Team",
+      "namespace": "https://example.com"
+    },
+    "title": "Example advisory for a fictitious product",
+    "tracking": {
+      "current_release_date": "2026-12-30T00:00:00.000Z",
+      "id": "EXAMPLE-2026-0001",
+      "initial_release_date": "2026-12-30T00:00:00.000Z",
+      "revision_history": [
+        { "date": "2026-12-30T00:00:00.000Z", "number": "1", "summary": "Initial version." }
+      ],
+      "status": "final",
+      "version": "1"
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "Example",
+        "branches": [
+          {
+            "category": "product_version",
+            "name": "1.0",
+            "product": { "name": "Example Widget 1.0", "product_id": "WIDGET-1.0" }
+          },
+          {
+            "category": "product_version",
+            "name": "1.1",
+            "product": { "name": "Example Widget 1.1", "product_id": "WIDGET-1.1" }
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "title": "Fictitious issue",
+      "product_status": { "known_affected": ["WIDGET-1.0"], "fixed": ["WIDGET-1.1"] }
+    }
+  ]
+}

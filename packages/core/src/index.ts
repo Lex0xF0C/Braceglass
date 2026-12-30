@@ -122,3 +122,4 @@ export {
   type XmlMapping,
   type XmlToJsonResult,
 } from './xmljson';
+export { detectProfile, type ProfileFact, type ProfileId, type ProfileMatch } from './profiles';

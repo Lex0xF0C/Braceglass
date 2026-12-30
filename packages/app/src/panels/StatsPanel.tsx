@@ -1,15 +1,16 @@
-import type { JsonStats } from '@braceglass/core';
+import type { JsonStats, ProfileMatch } from '@braceglass/core';
 import type { Translate } from '../i18nContext';
 
 export interface StatsPanelProps {
   readonly stats: JsonStats | null;
+  readonly profile: ProfileMatch | null;
   readonly t: Translate;
   readonly formatNumber: (value: number) => string;
   readonly onPointer: (pointer: string) => void;
 }
 
 /** Document statistics: counts, depth, keys, and the largest subtrees. */
-export function StatsPanel({ stats, t, formatNumber, onPointer }: StatsPanelProps) {
+export function StatsPanel({ stats, profile, t, formatNumber, onPointer }: StatsPanelProps) {
   if (!stats) {
     return <p class="panel-empty">{t('stats.none')}</p>;
   }
@@ -31,6 +32,9 @@ export function StatsPanel({ stats, t, formatNumber, onPointer }: StatsPanelProp
   ];
   return (
     <div class="stats">
+      {profile ? (
+        <ProfileSection profile={profile} t={t} formatNumber={formatNumber} onPointer={onPointer} />
+      ) : null}
       <dl class="stats-counts">
         {counts.map(([key, value]) => (
           <div key={key} class="stats-item">
@@ -83,6 +87,60 @@ export function StatsPanel({ stats, t, formatNumber, onPointer }: StatsPanelProp
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+interface ProfileSectionProps {
+  readonly profile: ProfileMatch;
+  readonly t: Translate;
+  readonly formatNumber: (value: number) => string;
+  readonly onPointer: (pointer: string) => void;
+}
+
+/** Facts about a recognized CSAF, SARIF, CycloneDX, or SPDX document (plan: "Domain profiles"). */
+function ProfileSection({ profile, t, formatNumber, onPointer }: ProfileSectionProps) {
+  const name = t(`profile.name.${profile.id}`);
+  return (
+    <div class="profile">
+      <table class="data-table profile-table">
+        <caption>{t('profile.caption', { name, version: profile.version })}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t('profile.column.fact')}</th>
+            <th scope="col">{t('profile.column.value')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {profile.facts.map((fact) => {
+            const value = typeof fact.value === 'number' ? formatNumber(fact.value) : fact.value;
+            return (
+              <tr key={fact.key}>
+                <th scope="row">{t(`profile.fact.${fact.key}`)}</th>
+                <td class={typeof fact.value === 'number' ? 'numeric' : undefined}>
+                  {fact.pointer === null ? (
+                    value
+                  ) : (
+                    <button
+                      type="button"
+                      class="link-button"
+                      title={t('profile.reveal', { pointer: fact.pointer })}
+                      onClick={() => onPointer(fact.pointer ?? '')}
+                    >
+                      {value}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p class="profile-note">
+        {profile.declaredSchema === null
+          ? t('profile.schemaNote', { name })
+          : t('profile.schemaDeclared', { name, schema: profile.declaredSchema })}
+      </p>
     </div>
   );
 }
