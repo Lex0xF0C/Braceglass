@@ -5,6 +5,12 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0015] - 2026-12-30
+
+- **Sync:** PR #17
+- **Tool:** Claude Code
 - **Refs:** packages/core/src/xml.ts, packages/core/src/xmljson.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/ConvertPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, docs/adr/0008-xml-json-conversion.md, README.md, README.ja.md
 
 ### Added
