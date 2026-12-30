@@ -1147,3 +1147,44 @@ code {
   margin: 0 0 8px;
   color: var(--text-secondary);
 }
+
+.project-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.project-name {
+  width: 24ch;
+}
+
+.project-status,
+.project-line {
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.project-line {
+  color: var(--text-secondary);
+}
+
+.project-status.is-error {
+  color: var(--text-error);
+}
+
+.project-table {
+  margin: 4px 8px 8px;
+}
+
+.project-open {
+  margin-left: 6px;
+  color: var(--text-secondary);
+}
+
+.project-actions {
+  display: flex;
+  gap: 6px;
+}

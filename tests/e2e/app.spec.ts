@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { Buffer } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
 import {
   cspViolations,
   downloadedText,
@@ -711,6 +712,97 @@ test.describe('Connect (M4)', () => {
     await expect(
       panel.getByRole('rowheader', { name: t('ja', 'profile.fact.vulnerabilities') }),
     ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('keeps documents and schemas in a project, exports and imports ZIP, and saves it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openFixture(page, 'people.json');
+    await page.getByRole('tab', { name: t('en', 'panel.schema') }).click();
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    await expect(page.getByRole('status').first()).toHaveText(
+      t('en', 'notice.schemasLoaded', { names: 'people.schema.json, defs.schema.json' }),
+    );
+    await page.getByRole('tab', { name: t('en', 'panel.project') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'project.hint'));
+    await panel.getByLabel(t('en', 'project.name')).fill('Shop data');
+    await panel.getByRole('button', { name: t('en', 'project.addCurrent') }).click();
+    await page
+      .getByTestId('project-files-input')
+      .setInputFiles([fixture('people-v2.json'), fixture('sample.json')]);
+    const documents = panel.getByRole('table', {
+      name: t('en', 'project.documentsCaption', { count: 3 }),
+    });
+    await expect(documents.getByRole('row')).toHaveCount(4);
+    await expect(
+      documents.getByRole('combobox', {
+        name: t('en', 'project.schemaFor', { name: 'people.json' }),
+      }),
+    ).toHaveValue('people.schema.json');
+    await expectNoAxeViolations(page);
+
+    await documents.getByRole('button', { name: 'sample.json' }).click();
+    await expect(editorContent(page)).toContainText('Corner shop');
+
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'project.export') }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('Shop data.zip');
+    const zip = await readFile(await file.path());
+
+    page.once('dialog', (dialog) => void dialog.accept());
+    await panel.getByRole('button', { name: t('en', 'project.new') }).click();
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'project.cleared'));
+    await page.getByTestId('project-zip-input').setInputFiles({
+      name: 'Shop data.zip',
+      mimeType: 'application/zip',
+      buffer: zip,
+    });
+    await expect(panel.getByRole('status')).toHaveText(
+      t('en', 'project.imported', { name: 'Shop data', documents: 3, schemas: 2 }),
+    );
+    await expect(documents.getByRole('row')).toHaveCount(4);
+    await expect(
+      documents.getByRole('combobox', {
+        name: t('en', 'project.schemaFor', { name: 'people.json' }),
+      }),
+    ).toHaveValue('people.schema.json');
+    // The document that was open when exporting is open again.
+    await expect(editorContent(page)).toContainText('Corner shop');
+
+    await panel.getByRole('button', { name: t('en', 'project.save') }).click();
+    await expect(panel.getByRole('status')).toHaveText(
+      t('en', 'project.saved', { name: 'Shop data' }),
+    );
+    await page.reload();
+    await page.getByRole('tab', { name: t('en', 'panel.project') }).click();
+    const saved = page
+      .getByRole('tabpanel')
+      .getByRole('table', { name: t('en', 'project.savedCaption') });
+    await saved
+      .getByRole('button', { name: t('en', 'project.openSavedNamed', { name: 'Shop data' }) })
+      .click();
+    await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
+      t('en', 'project.loaded', { name: 'Shop data', documents: 3, schemas: 2 }),
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test('shows the project tab in Japanese', async ({ page }) => {
+    await openApp(page, 'ja');
+    await page.getByRole('tab', { name: t('ja', 'panel.project') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(t('ja', 'project.hint'));
+    await openFixture(page, 'sample.json');
+    await panel.getByRole('button', { name: t('ja', 'project.addCurrent') }).click();
+    await expect(panel.getByRole('status')).toHaveText(
+      t('ja', 'project.added', { name: 'sample.json' }),
+    );
     await expectNoAxeViolations(page);
   });
 });
