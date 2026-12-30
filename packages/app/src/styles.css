@@ -624,7 +624,9 @@ code {
 }
 
 .about {
-  max-width: 32rem;
+  max-width: 36rem;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
   color: var(--text-primary);
   background: var(--bg-surface);
   border: 1px solid var(--border-color);

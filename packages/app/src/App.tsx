@@ -37,7 +37,7 @@ import {
 } from '@braceglass/workers';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CATALOGS } from './catalogs';
-import { APP_VERSION, SOURCE_URL } from './constants';
+import { APP_VERSION, DOCS_URL, DOCS_URL_JA, SOURCE_URL } from './constants';
 import {
   formatHintForFileName,
   reparseDelayMs,
@@ -1846,9 +1846,33 @@ export function App({ initialLocale }: AppProps) {
           <dd>{t('about.license')}</dd>
           <dt>{t('about.privacyLabel')}</dt>
           <dd>{t('about.privacy')}</dd>
+          <dt>{t('about.storageLabel')}</dt>
+          <dd>{t('about.storage')}</dd>
+          <dt>{t('about.formatsLabel')}</dt>
+          <dd>{t('about.formats')}</dd>
+          <dt>{t('about.standardsLabel')}</dt>
+          <dd>{t('about.standards')}</dd>
+          <dt>{t('about.profilesLabel')}</dt>
+          <dd>{t('about.profiles')}</dd>
+          <dt>{t('about.limitsLabel')}</dt>
+          <dd>
+            {t('about.limits', {
+              full: formatSize(TIER_LIMITS.full),
+              large: formatSize(TIER_LIMITS.large),
+              huge: formatSize(TIER_LIMITS.huge),
+            })}
+          </dd>
         </dl>
         <p>
           <a href="./THIRD_PARTY_NOTICES.md">{t('about.notices')}</a>
+          {' · '}
+          <a
+            href={locale === 'ja' ? DOCS_URL_JA : DOCS_URL}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {t('about.docs')}
+          </a>
           {' · '}
           <a href={SOURCE_URL} rel="noopener noreferrer" target="_blank">
             {t('about.source')}

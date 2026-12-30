@@ -21,9 +21,25 @@ Open it at <https://lex0xf0c.github.io/Braceglass/>. After the first visit it al
 - **Read schemas:** see how the loaded schema files reference each other, as a graph and a table, list their definitions, and see which properties are required.
 - **Profiles:** CSAF 2.x advisories, SARIF 2.1 logs, CycloneDX BOMs, and SPDX documents are recognized and summarized (title, tracking ID, product and vulnerability counts, results by level, component and package counts), with each fact linked to its place in the document. Load the official schema in the Schema tab to validate; no schema is bundled or downloaded.
 - **Projects:** keep several documents with their schemas and the schema chosen for each, save them in this browser, or export and import them as ZIP files.
-- **Convert:** save a document as the XML representation of JSON defined in W3C XPath Functions 3.1, and turn such XML back into JSON without losing number lexemes or duplicate keys. Any other XML becomes JSON through JsonML; what JSON cannot hold (comments, processing instructions) is reported. `.xml` files opened in the app are converted, and XMLens can hand a document over ([`docs/handoff.md`](./docs/handoff.md)).
+- **Convert:** save a document as the XML representation of JSON defined in W3C XPath Functions 3.1, and turn such XML back into JSON without losing number lexemes or duplicate keys. Any other XML becomes JSON through JsonML; what JSON cannot hold (comments, processing instructions) is reported. `.xml` files opened in the app are converted. A page on the same site, such as XMLens, can hand a document over ([`docs/handoff.md`](./docs/handoff.md)); the XMLens side is not available yet.
 - **Tidy:** format, minify, and sort keys without changing how numbers and strings are written.
 - **Large files:** up to 8 MB everything is editable; up to 48 MB the editor is read-only; up to 128 MB the tree, problems, and statistics still work. See [`docs/performance.md`](./docs/performance.md).
+
+## Privacy and storage
+
+- Documents and schemas are read and processed in your browser. Braceglass sends no telemetry and makes no network request on its own; schema references (`$ref`, `$schema`, `$id`) are never downloaded.
+- Projects you save are kept in this browser (IndexedDB) until you delete them in the Project tab. After the first visit, the app's own files are cached by a service worker so that it works offline. Clearing the site data in your browser removes both.
+
+## Browsers
+
+Use a current version of a Chromium-based browser (Chrome, Edge), Firefox, or Safari. The end-to-end tests run in Chromium, Firefox, and WebKit.
+
+## Known limits
+
+- **JSON Schema:** `$vocabulary` is not honoured; `idn-email`, `idn-hostname`, `iri`, and `iri-reference` formats are not checked (the Schema tab names them). Details: [`docs/conformance.md`](./docs/conformance.md).
+- **Profiles:** no official schema is bundled; load it in the Schema tab to validate a CSAF or SARIF document.
+- **Sizes:** validation and comparison work on documents up to 48 MB, XML conversion up to 32 MB.
+- **Project ZIP files:** stored and DEFLATE entries only (no ZIP64 or encryption), at most 500 files and 128 MB unpacked.
 
 Plans and the state of each milestone are in [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md).
 

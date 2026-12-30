@@ -7,6 +7,22 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0021] - 2026-12-30
+
+- **Sync:** PR #22
+- **Tool:** Claude Code
+- **Refs:** README.md, README.ja.md, packages/app/src/App.tsx, packages/app/src/constants.ts, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, docs/IMPLEMENTATION_PLAN.md
+
+### Added
+
+- **About box (v1):** storage (projects in IndexedDB, offline cache), formats, standards, recognized profiles, size limits taken from the size tiers, and a link to the README in the current language. The box scrolls when the window is short. End-to-end test in English and Japanese with axe.
+- **README (v1):** privacy and storage, supported browsers, and known limits, in English and Japanese.
+
+### Changed
+
+- **README:** the XMLens hand-off now says that the XMLens side is not available yet.
+- **Plan:** v1 release status and the name searches (npm, USPTO, WIPO Global Brand Database, J-PlatPat) with what was not checked.
+
 ## [DEV-0020] - 2026-12-30
 
 - **Sync:** PR #16
