@@ -5,6 +5,9 @@ import {
   type FormatHint,
   type LocaleCode,
   type MessageParams,
+  type Project,
+  type ProjectDocument,
+  safeFileName,
   type ShapeSummary,
   type TableCandidate,
 } from '@braceglass/core';
@@ -12,8 +15,11 @@ import {
   DocumentClient,
   MAX_DIFF_LENGTH,
   MAX_VALIDATE_LENGTH,
+  MAX_XML_LENGTH,
   WorkerRequestError,
   type DiffOutcome,
+  type DocumentInput,
+  type FromXmlOutcome,
   type LocatedChange,
   type LocatedIssue,
   type LocatedDiagnostic,
@@ -23,6 +29,7 @@ import {
   type QueryHit,
   type QueryOutcome,
   type SchemaFileInput,
+  type SchemaMapOutcome,
   type TableOutcome,
   type TreemapOutcome,
   type ValidationOutcome,
@@ -39,13 +46,25 @@ import {
   type SizeTier,
 } from './document';
 import { baseName, downloadBlob, downloadText } from './download';
+import { receiveHandoff } from './handoff';
 import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
 import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
+import { ConvertPanel, type ConvertSettings, type ConvertStatus } from './panels/ConvertPanel';
 import { DiffPanel } from './panels/DiffPanel';
 import { ProblemsPanel } from './panels/ProblemsPanel';
+import { ProjectPanel, type ProjectStatus } from './panels/ProjectPanel';
+import { exportProjectZip, importProjectZip } from './project/archive';
+import {
+  deleteProject,
+  listProjects,
+  loadProject,
+  saveProject,
+  type SavedProjectInfo,
+} from './project/store';
 import { QueryPanel } from './panels/QueryPanel';
-import { SchemaPanel, type SchemaSettings } from './panels/SchemaPanel';
+import { SchemaMapPanel } from './panels/SchemaMapPanel';
+import { SchemaPanel, type SchemaSettings, type SchemaView } from './panels/SchemaPanel';
 import { ShapePanel } from './panels/ShapePanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { TablePanel, type CsvSettings } from './panels/TablePanel';
@@ -77,7 +96,17 @@ interface Notice {
   readonly params?: MessageParams;
 }
 
-type BottomTab = 'problems' | 'stats' | 'shape' | 'table' | 'treemap' | 'query' | 'schema' | 'diff';
+type BottomTab =
+  | 'problems'
+  | 'stats'
+  | 'shape'
+  | 'table'
+  | 'treemap'
+  | 'query'
+  | 'schema'
+  | 'diff'
+  | 'convert'
+  | 'project';
 const BOTTOM_TABS: readonly BottomTab[] = [
   'problems',
   'stats',
@@ -87,6 +116,8 @@ const BOTTOM_TABS: readonly BottomTab[] = [
   'query',
   'schema',
   'diff',
+  'convert',
+  'project',
 ];
 
 /** Query results listed (and marked in the editor) at most. */
@@ -104,8 +135,11 @@ const TREEMAP_MAX_NODES = 1500;
 const MAX_DIFF_CHANGES = 1000;
 /** Largest schema file accepted. */
 const MAX_SCHEMA_FILE = 8 * 1024 * 1024;
+/** Largest document added to a project, and largest project. */
+const MAX_PROJECT_DOCUMENT = 48 * 1024 * 1024;
+const MAX_PROJECT_SIZE = 128 * 1024 * 1024;
 
-const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,application/json,text/plain';
+const ACCEPT = '.json,.jsonc,.jsonl,.ndjson,.geojson,.xml,application/json,text/plain';
 
 function createClient(): DocumentClient {
   return new DocumentClient(
@@ -148,6 +182,12 @@ export function App({ initialLocale }: AppProps) {
   });
   /** `undefined` while validating. */
   const [validation, setValidation] = useState<ValidationOutcome | null | undefined>(null);
+  const [schemaView, setSchemaView] = useState<SchemaView>('validate');
+  /** Reading of `files` (graph, definitions, required properties); `undefined` while reading. */
+  const [schemaMap, setSchemaMap] = useState<{
+    readonly files: readonly SchemaFileInput[];
+    readonly outcome: SchemaMapOutcome | undefined;
+  } | null>(null);
   /** Validate again after each parse once the user has asked for validation. */
   const revalidate = useRef(false);
   const schemaRef = useRef({ files: schemaFiles, settings: schemaSettings });
@@ -182,6 +222,24 @@ export function App({ initialLocale }: AppProps) {
   const [treemapPointer, setTreemapPointer] = useState('');
   const [treemapDepth, setTreemapDepth] = useState(2);
   const [treemapView, setTreemapView] = useState<TreemapView>('chart');
+  const [convertSettings, setConvertSettings] = useState<ConvertSettings>({
+    mapping: 'xpath',
+    dropWhitespace: true,
+  });
+  const convertSettingsRef = useRef(convertSettings);
+  convertSettingsRef.current = convertSettings;
+  const [xmlText, setXmlText] = useState('');
+  const [convertStatus, setConvertStatus] = useState<ConvertStatus | null>(null);
+  const [project, setProject] = useState<{
+    readonly name: string;
+    readonly documents: readonly ProjectDocument[];
+    readonly active: string | null;
+  }>({ name: '', documents: [], active: null });
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const [savedProjects, setSavedProjects] = useState<readonly SavedProjectInfo[] | null>(null);
+  const [projectStatus, setProjectStatus] = useState<ProjectStatus | null>(null);
+  const [projectBusy, setProjectBusy] = useState(false);
   /** Compare again after each parse once the user has compared. */
   const recompare = useRef(false);
   const diffRef = useRef({ other: diffOther, arrayKey });
@@ -210,6 +268,10 @@ export function App({ initialLocale }: AppProps) {
   const pluralRules = useMemo(() => new Intl.PluralRules(locale), [locale]);
   const percentFormat = useMemo(
     () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    [locale],
+  );
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     [locale],
   );
   const formatNumber = (value: number) => numberFormat.format(value);
@@ -292,6 +354,31 @@ export function App({ initialLocale }: AppProps) {
       });
   }, [bottomTab, doc.summary]);
 
+  // Read the schema files when a reading view is shown, once per set of files.
+  useEffect(() => {
+    if (
+      bottomTab !== 'schema' ||
+      schemaView === 'validate' ||
+      schemaFiles.length === 0 ||
+      schemaMap?.files === schemaFiles
+    ) {
+      return;
+    }
+    const files = schemaFiles;
+    setSchemaMap({ files, outcome: undefined });
+    client()
+      .schemaMap(files)
+      .then((outcome) => {
+        if (schemaRef.current.files === files) {
+          setSchemaMap({ files, outcome });
+        }
+      })
+      .catch((error: unknown) => {
+        setSchemaMap(null);
+        reportFailure(error);
+      });
+  }, [bottomTab, schemaView, schemaFiles]);
+
   // Measure the treemap when its tab is shown, for the current document, value, and depth.
   useEffect(() => {
     const current = doc.summary;
@@ -322,6 +409,13 @@ export function App({ initialLocale }: AppProps) {
       });
   }, [bottomTab, doc.summary, treemapPointer, treemapDepth]);
 
+  // List the projects saved in this browser when the Project tab is shown.
+  useEffect(() => {
+    if (bottomTab === 'project') {
+      refreshSaved();
+    }
+  }, [bottomTab]);
+
   // Validate again after a new parse, when the user has validated before.
   useEffect(() => {
     if (revalidate.current && doc.summary?.ok && schemaRef.current.files.length > 0) {
@@ -345,6 +439,28 @@ export function App({ initialLocale }: AppProps) {
     const hits = queryOutcome?.ok && doc.tier !== 'huge' ? queryOutcome.hits : [];
     editor.setHighlights(hits.map((hit) => ({ from: hit.keyStart ?? hit.start, to: hit.end })));
   }, [queryOutcome, doc.tier]);
+
+  // Receive a document from a same-origin page that opened Braceglass (docs/handoff.md).
+  useEffect(
+    () =>
+      receiveHandoff((received) => {
+        setNotice({ kind: 'info', key: 'notice.handoff', params: { name: received.name } });
+        if (received.mediaType === 'application/xml') {
+          const settings = { ...convertSettingsRef.current, mapping: received.mapping ?? 'jsonml' };
+          setConvertSettings(settings);
+          setBottomTab('convert');
+          void convertXml(
+            { type: 'text', text: received.text },
+            received.name,
+            `${baseName(received.name, 'converted')}.json`,
+            settings,
+          );
+          return;
+        }
+        void openFile(new File([received.text], received.name, { type: 'application/json' }));
+      }),
+    [],
+  );
 
   // Mount the editor once.
   useEffect(() => {
@@ -480,6 +596,12 @@ export function App({ initialLocale }: AppProps) {
   }
 
   async function openFile(file: File) {
+    if (/\.xml$/i.test(file.name)) {
+      // XML is converted (with the mapping chosen in the Convert tab) instead of parsed as JSON.
+      setBottomTab('convert');
+      await convertXmlFile(file);
+      return;
+    }
     const hint = formatHintForFileName(file.name);
     const tier = tierForLength(file.size);
     if (tier === 'too-large') {
@@ -825,6 +947,427 @@ export function App({ initialLocale }: AppProps) {
     }, 'image/png');
   }
 
+  function exportXml() {
+    const summary = docRef.current.summary;
+    if (!summary?.ok) {
+      return;
+    }
+    setConvertStatus({ kind: 'busy' });
+    client()
+      .toXml(2)
+      .then((outcome) => {
+        if (!outcome.ok) {
+          setConvertStatus({
+            kind: 'error',
+            key: `convert.error.${outcome.reason}`,
+            params: { limit: formatSize(MAX_XML_LENGTH) },
+          });
+          return;
+        }
+        const name = `${baseName(docRef.current.name, 'document')}.xml`;
+        downloadText(name, outcome.xml, 'application/xml');
+        setConvertStatus({
+          kind: 'saved',
+          name,
+          escaped: outcome.escaped,
+          records: outcome.records,
+          comments: (summary.diagnosticCounts['strict.comment'] ?? 0) > 0,
+        });
+      })
+      .catch((error: unknown) => {
+        setConvertStatus(null);
+        reportFailure(error);
+      });
+  }
+
+  function describeXmlFailure(outcome: Exclude<FromXmlOutcome, { ok: true }>): ConvertStatus {
+    switch (outcome.reason) {
+      case 'xml':
+        return {
+          kind: 'error',
+          key: 'convert.error.xml',
+          params: {
+            line: formatNumber(outcome.line),
+            column: formatNumber(outcome.column),
+            message: t(`convert.error.code.${outcome.code}`, { name: outcome.name ?? '' }),
+          },
+        };
+      case 'encoding':
+        return {
+          kind: 'error',
+          key: 'convert.error.encoding',
+          params: { encoding: outcome.encoding },
+        };
+      default:
+        return {
+          kind: 'error',
+          key: 'convert.error.too-large',
+          params: { limit: formatSize(MAX_XML_LENGTH) },
+        };
+    }
+  }
+
+  /** Converts XML to JSON and opens the result as the document. */
+  async function convertXml(
+    input: DocumentInput,
+    source: string,
+    target: string,
+    settings: ConvertSettings = convertSettingsRef.current,
+  ) {
+    setConvertStatus({ kind: 'busy' });
+    try {
+      const outcome = await client().fromXml({
+        input,
+        mapping: settings.mapping,
+        indent: 2,
+        dropWhitespace: settings.dropWhitespace,
+      });
+      if (!outcome.ok) {
+        setConvertStatus(describeXmlFailure(outcome));
+        return;
+      }
+      await openFile(new File([outcome.json], target, { type: 'application/json' }));
+      setConvertStatus({
+        kind: 'converted',
+        source,
+        target,
+        encoding: outcome.encoding,
+        losses: outcome.losses,
+      });
+    } catch (error) {
+      setConvertStatus(null);
+      reportFailure(error);
+    }
+  }
+
+  async function convertXmlFile(file: File) {
+    if (file.size > MAX_XML_LENGTH) {
+      setConvertStatus({
+        kind: 'error',
+        key: 'convert.error.too-large',
+        params: { limit: formatSize(MAX_XML_LENGTH) },
+      });
+      return;
+    }
+    try {
+      const bytes = await file.arrayBuffer();
+      await convertXml(
+        { type: 'bytes', bytes },
+        file.name,
+        `${baseName(file.name, 'converted')}.json`,
+      );
+    } catch {
+      setConvertStatus({ kind: 'error', key: 'convert.error.read', params: { name: file.name } });
+    }
+  }
+
+  function refreshSaved() {
+    listProjects()
+      .then(setSavedProjects)
+      .catch(() => setSavedProjects(null));
+  }
+
+  function updateProject(next: typeof project) {
+    projectRef.current = next;
+    setProject(next);
+  }
+
+  /** The project's documents with the editor's text for the open one (if it belongs to the project). */
+  function syncedDocuments(): readonly ProjectDocument[] {
+    const current = projectRef.current;
+    const editor = editorRef.current;
+    if (
+      current.active === null ||
+      docRef.current.name !== current.active ||
+      docRef.current.tier === 'huge' ||
+      !editor
+    ) {
+      return current.documents;
+    }
+    const text = editor.getText();
+    return current.documents.map((document) =>
+      document.name === current.active ? { ...document, text } : document,
+    );
+  }
+
+  function currentProject(): Project {
+    const current = projectRef.current;
+    return {
+      name: current.name.trim() === '' ? t('project.untitled') : current.name.trim(),
+      documents: syncedDocuments(),
+      schemas: schemaRef.current.files,
+      active: current.active,
+    };
+  }
+
+  function projectTooLarge(documents: readonly ProjectDocument[]): boolean {
+    const total = documents.reduce((sum, document) => sum + document.text.length, 0);
+    if (total > MAX_PROJECT_SIZE) {
+      setProjectStatus({
+        kind: 'error',
+        key: 'project.error.tooLarge',
+        params: { limit: formatSize(MAX_PROJECT_SIZE) },
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function addCurrentToProject() {
+    const editor = editorRef.current;
+    if (!editor || docRef.current.tier === 'huge') {
+      return;
+    }
+    const name = safeFileName(docRef.current.name ?? 'untitled.json');
+    const { files, settings } = schemaRef.current;
+    const current = projectRef.current;
+    const existing = current.documents.find((document) => document.name === name);
+    const entry: ProjectDocument = {
+      name,
+      text: editor.getText(),
+      schema: existing ? existing.schema : (files[settings.main]?.name ?? null),
+    };
+    const documents = existing
+      ? current.documents.map((document) => (document.name === name ? entry : document))
+      : [...current.documents, entry];
+    if (projectTooLarge(documents)) {
+      return;
+    }
+    if (docRef.current.name !== name) {
+      setDoc((previous) => ({ ...previous, name }));
+      docRef.current = { ...docRef.current, name };
+    }
+    updateProject({ ...current, documents, active: name });
+    setProjectStatus({
+      kind: 'info',
+      key: existing ? 'project.updated' : 'project.added',
+      params: { name },
+    });
+  }
+
+  async function addFilesToProject(picked: readonly File[]) {
+    const tooLarge = picked.find((file) => file.size > MAX_PROJECT_DOCUMENT);
+    if (tooLarge) {
+      setProjectStatus({
+        kind: 'error',
+        key: 'project.error.documentTooLarge',
+        params: { name: tooLarge.name, limit: formatSize(MAX_PROJECT_DOCUMENT) },
+      });
+      return;
+    }
+    try {
+      const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+      const loaded = await Promise.all(
+        picked.map(async (file) => ({
+          name: safeFileName(file.name),
+          text: decoder.decode(await file.arrayBuffer()),
+        })),
+      );
+      const current = projectRef.current;
+      const names = new Set(loaded.map((file) => file.name));
+      const kept = current.documents.filter((document) => !names.has(document.name));
+      const replaced = new Map(
+        current.documents.map((document) => [document.name, document.schema]),
+      );
+      const documents = [
+        ...kept,
+        ...loaded.map((file) => ({ ...file, schema: replaced.get(file.name) ?? null })),
+      ];
+      if (projectTooLarge(documents)) {
+        return;
+      }
+      updateProject({ ...current, documents });
+      setProjectStatus({
+        kind: 'info',
+        key: 'project.filesAdded',
+        params: { names: loaded.map((file) => file.name).join(', ') },
+      });
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.read' });
+    }
+  }
+
+  /** Opens a project document in the editor and selects its schema. */
+  async function openProjectDocument(name: string, documents = syncedDocuments()) {
+    const document = documents.find((entry) => entry.name === name);
+    if (!document) {
+      return;
+    }
+    updateProject({ ...projectRef.current, documents, active: name });
+    await openFile(new File([document.text], document.name, { type: 'application/json' }));
+    const files = schemaRef.current.files;
+    const main =
+      document.schema === null ? -1 : files.findIndex((file) => file.name === document.schema);
+    if (main >= 0) {
+      const settings = { ...schemaRef.current.settings, main };
+      schemaRef.current = { ...schemaRef.current, settings };
+      setSchemaSettings(settings);
+    }
+  }
+
+  function removeFromProject(name: string) {
+    const current = projectRef.current;
+    updateProject({
+      ...current,
+      documents: current.documents.filter((document) => document.name !== name),
+      active: current.active === name ? null : current.active,
+    });
+    setProjectStatus({ kind: 'info', key: 'project.removed', params: { name } });
+  }
+
+  function setProjectSchema(name: string, schema: string | null) {
+    const current = projectRef.current;
+    updateProject({
+      ...current,
+      documents: current.documents.map((document) =>
+        document.name === name ? { ...document, schema } : document,
+      ),
+    });
+    if (name === current.active && docRef.current.name === name && schema !== null) {
+      const main = schemaRef.current.files.findIndex((file) => file.name === schema);
+      if (main >= 0) {
+        const settings = { ...schemaRef.current.settings, main };
+        schemaRef.current = { ...schemaRef.current, settings };
+        setSchemaSettings(settings);
+        setValidation(null);
+      }
+    }
+  }
+
+  function newProject() {
+    if (projectRef.current.documents.length > 0 && !window.confirm(t('project.confirmNew'))) {
+      return;
+    }
+    updateProject({ name: '', documents: [], active: null });
+    clearSchemas();
+    setProjectStatus({ kind: 'info', key: 'project.cleared' });
+  }
+
+  /** Replaces the project, its schema files, and the open document. */
+  async function applyProject(next: Project, key: string) {
+    updateProject({ name: next.name, documents: next.documents, active: next.active });
+    revalidate.current = false;
+    schemaRef.current = {
+      files: next.schemas,
+      settings: { ...schemaRef.current.settings, main: 0 },
+    };
+    setSchemaFiles(next.schemas);
+    setSchemaSettings(schemaRef.current.settings);
+    setValidation(null);
+    if (next.active !== null) {
+      await openProjectDocument(next.active, next.documents);
+    }
+    setProjectStatus({
+      kind: 'info',
+      key,
+      params: {
+        name: next.name,
+        documents: formatNumber(next.documents.length),
+        schemas: formatNumber(next.schemas.length),
+      },
+    });
+  }
+
+  async function exportProject() {
+    setProjectBusy(true);
+    try {
+      const current = currentProject();
+      const blob = await exportProjectZip(current);
+      const name = `${safeFileName(current.name)}.zip`;
+      downloadBlob(name, blob);
+      setProjectStatus({ kind: 'info', key: 'project.exported', params: { name } });
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.export' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function importProject(file: File) {
+    if (file.size > MAX_PROJECT_SIZE) {
+      setProjectStatus({
+        kind: 'error',
+        key: 'project.error.tooLarge',
+        params: { limit: formatSize(MAX_PROJECT_SIZE) },
+      });
+      return;
+    }
+    setProjectBusy(true);
+    try {
+      const outcome = await importProjectZip(
+        await file.arrayBuffer(),
+        baseName(file.name, 'project'),
+      );
+      if (!outcome.ok) {
+        setProjectStatus({
+          kind: 'error',
+          key: `project.error.zip.${outcome.code}`,
+          params: { name: outcome.name ?? file.name },
+        });
+        return;
+      }
+      await applyProject(outcome.project, 'project.imported');
+      if (outcome.skipped.length > 0) {
+        setProjectStatus({
+          kind: 'info',
+          key: 'project.importedSkipped',
+          params: {
+            name: outcome.project.name,
+            documents: formatNumber(outcome.project.documents.length),
+            schemas: formatNumber(outcome.project.schemas.length),
+            skipped: outcome.skipped.join(', '),
+          },
+        });
+      }
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.read' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function saveCurrentProject() {
+    setProjectBusy(true);
+    try {
+      const current = currentProject();
+      await saveProject(current);
+      updateProject({ ...projectRef.current, name: current.name, documents: current.documents });
+      setProjectStatus({ kind: 'info', key: 'project.saved', params: { name: current.name } });
+      refreshSaved();
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.storage' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function openSavedProject(name: string) {
+    setProjectBusy(true);
+    try {
+      const record = await loadProject(name);
+      if (record) {
+        await applyProject(record, 'project.loaded');
+      }
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.storage' });
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  async function deleteSavedProject(name: string) {
+    if (!window.confirm(t('project.confirmDelete', { name }))) {
+      return;
+    }
+    try {
+      await deleteProject(name);
+      setProjectStatus({ kind: 'info', key: 'project.deleted', params: { name } });
+      refreshSaved();
+    } catch {
+      setProjectStatus({ kind: 'error', key: 'project.error.storage' });
+    }
+  }
+
   function pickChange(change: LocatedChange) {
     revealPointer(change.anchor);
   }
@@ -1103,6 +1646,25 @@ export function App({ initialLocale }: AppProps) {
             ) : bottomTab === 'schema' ? (
               <SchemaPanel
                 files={schemaFiles}
+                view={schemaView}
+                onView={setSchemaView}
+                reading={
+                  schemaView === 'validate' ? null : (
+                    <SchemaMapPanel
+                      view={schemaView}
+                      outcome={
+                        schemaFiles.length === 0
+                          ? null
+                          : schemaMap?.files === schemaFiles
+                            ? schemaMap.outcome
+                            : undefined
+                      }
+                      t={t}
+                      tCount={tCount}
+                      formatNumber={formatNumber}
+                    />
+                  )
+                }
                 settings={schemaSettings}
                 outcome={summary?.ok ? validation : null}
                 canValidate={summary?.ok === true}
@@ -1177,9 +1739,57 @@ export function App({ initialLocale }: AppProps) {
                 onExport={exportPatch}
                 onPick={pickChange}
               />
+            ) : bottomTab === 'project' ? (
+              <ProjectPanel
+                name={project.name}
+                documents={project.documents}
+                active={doc.name === project.active ? project.active : null}
+                schemaNames={schemaFiles.map((file) => file.name)}
+                canAdd={summary !== null && doc.tier !== 'huge'}
+                saved={savedProjects}
+                status={projectStatus}
+                busy={projectBusy || busy}
+                t={t}
+                formatNumber={formatNumber}
+                formatSize={formatSize}
+                formatDate={(time) => dateFormat.format(new Date(time))}
+                onName={(name) => updateProject({ ...projectRef.current, name })}
+                onAddCurrent={addCurrentToProject}
+                onAddFiles={(files) => void addFilesToProject(files)}
+                onOpen={(name) => void openProjectDocument(name)}
+                onRemove={removeFromProject}
+                onSchema={setProjectSchema}
+                onNew={newProject}
+                onExport={() => void exportProject()}
+                onImport={(file) => void importProject(file)}
+                onSave={() => void saveCurrentProject()}
+                onOpenSaved={(name) => void openSavedProject(name)}
+                onDeleteSaved={(name) => void deleteSavedProject(name)}
+              />
+            ) : bottomTab === 'convert' ? (
+              <ConvertPanel
+                canExport={summary?.ok === true}
+                settings={convertSettings}
+                xmlText={xmlText}
+                status={convertStatus}
+                t={t}
+                formatNumber={formatNumber}
+                onExport={exportXml}
+                onSettings={setConvertSettings}
+                onXmlText={setXmlText}
+                onConvertText={() =>
+                  void convertXml(
+                    { type: 'text', text: xmlText },
+                    t('convert.pastedName'),
+                    'converted.json',
+                  )
+                }
+                onConvertFile={(file) => void convertXmlFile(file)}
+              />
             ) : (
               <StatsPanel
                 stats={summary?.ok ? summary.stats : null}
+                profile={summary?.ok ? summary.profile : null}
                 t={t}
                 formatNumber={formatNumber}
                 onPointer={revealPointer}
@@ -1192,6 +1802,14 @@ export function App({ initialLocale }: AppProps) {
       <footer class="statusbar">
         <span class="statusbar-group">
           {formatLabel ? <span data-testid="format">{formatLabel}</span> : null}
+          {summary?.ok && summary.profile ? (
+            <span data-testid="profile">
+              {t('profile.status', {
+                name: t(`profile.name.${summary.profile.id}`),
+                version: summary.profile.version,
+              })}
+            </span>
+          ) : null}
           {summary ? <span>{formatSize(summary.length)}</span> : null}
           {summary ? <span data-testid="tier">{t(`tier.${doc.tier}`)}</span> : null}
           {summary ? (

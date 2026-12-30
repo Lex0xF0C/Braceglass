@@ -66,6 +66,7 @@ GitHub Pages constraints:
 | ajv                                                          | MIT                   | Validation                                             | Excluded: `new Function` conflicts with the CSP                                                           |
 | json-p3                                                      | MIT                   | JSONPath (RFC 9535), Pointer, Patch                    | Not used: own engine over the parse index (ADR-0005)                                                      |
 | jsondiffpatch                                                | MIT                   | Structural diff                                        | Not used: own pointer-based diff and JSON Patch (ADR-0007)                                                |
+| Own XML parser and ZIP reader/writer (`packages/core`)       | MIT (this repository) | XML ↔ JSON conversion, project archives                | Adopted in M4 (ADR-0008); compression through the browser's `CompressionStream`                           |
 
 Published versions and gzipped sizes are checked with `npm view` and a trial build before each dependency is added; anything above 100 KB gzipped is held for review.
 
@@ -76,16 +77,16 @@ Each milestone ends when its completion condition is met; there are no dates.
 - **M0 Foundation:** port build, CSP, CI, license / i18n / changelog checks, and Pages deployment from XMLens; write `AGENTS.md` and ADR-0001. Done when `npm run check` passes and an empty screen loads under the sub-path.
 - **M1 Open and read (P0):** parsing with offsets, editor, strict checks, tree view, pointer breadcrumb, statistics, size tiers and workers, offline support. Done when processing time and memory are measured on large real data and the tier thresholds are set. Measurements and thresholds: [`docs/performance.md`](./performance.md).
 - **M2 Investigate (P1, first half):** JSONPath, JSON Schema validation, shape summary; compare @cfworker and @hyperjump on the official test suite and record it in an ADR. Done when RFC 9535 compliance-suite and JSON-Schema-Test-Suite results are published.
-- **M3 See and compare (P1, second half):** treemap, structural diff and JSON Patch, table view and CSV, schema reference graph; table alternatives for every chart; E2E and axe in English and Japanese. Done when all P1 features work by keyboard in both languages.
+- **M3 See and compare (P1, second half):** treemap, structural diff and JSON Patch, table view and CSV, schema reference graph; table alternatives for every chart; E2E and axe in English and Japanese. Done when all P1 features work by keyboard in both languages. The end-to-end tests (`tests/e2e/app.spec.ts`) check every P1 feature by keyboard and in English and Japanese, with axe, in Chromium, Firefox, and WebKit.
 - **v1 release:** confirm the name, finish README (en/ja) and About.
-- **M4 Connect (P2):** XML ↔ JSON conversion, link from XMLens, CSAF and other profiles, project save and ZIP. Done when only schemas with verified redistribution terms are bundled.
+- **M4 Connect (P2):** XML ↔ JSON conversion, link from XMLens, CSAF and other profiles, project save and ZIP. Done when only schemas with verified redistribution terms are bundled. Status (2026-12-30): conversion with the XPath Functions 3.1 representation and JsonML (ADR-0008), CSAF / SARIF / CycloneDX / SPDX recognition and summaries, projects in IndexedDB and ZIP, and the same-origin hand-off ([`docs/handoff.md`](./handoff.md)) are done. No schema is bundled; the XMLens side of the hand-off is not built yet.
 
 ## Open items and risks
 
-- **Name:** npm package name and trademarks for "Braceglass" are unverified; check before v1.
+- **Name:** checked 2026-12-30: a GitHub repository search finds only this repository, and a web search finds no software or product named "Braceglass". The npm registry could not be reached from the development environment, and trademark registers were not searched; both are left to the maintainer before v1.
 - **Versions and sizes:** npm registry data for the candidate libraries is unverified; measure in the milestone that adds them.
 - **Validator accuracy:** measured in M2 ([`docs/conformance.md`](./conformance.md)); formats without a checker and unknown keywords are named in the UI.
 - **Error locations:** validators return value pointers; map them to editor offsets with a pointer → offset table. Duplicate keys make a pointer ambiguous, so a display rule is needed.
-- **Bundled schemas:** redistribution terms for CSAF, SARIF, and others are unverified; users load them until checked.
+- **Bundled schemas:** none are bundled. The CSAF 2.0 and SARIF 2.1.0 JSON schemas are published under the OASIS copyright notice (copies may be made and distributed with the notice, the files may not be modified; per the Debian copyright files of their packages), which is not on the allowed license list in `AGENTS.md` §4.1. CycloneDX and SPDX schema terms are unverified. Users load schemas themselves until the maintainer decides.
 - **Large-file limits:** measured in M1 ([`docs/performance.md`](./performance.md)): editable up to 8 MiB, read-only editor up to 48 MiB, tree only up to 128 MiB. Worker memory grows with the number of values, not only the file size.
 - **Development environment:** Claude Code only (decided 2026-12-22). XMLens rules for Google AI Studio are not carried over.

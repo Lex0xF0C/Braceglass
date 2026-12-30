@@ -292,3 +292,48 @@ describe('DocumentEngine.treemap', () => {
     });
   });
 });
+
+describe('DocumentEngine.schemaMap', () => {
+  it('reads loaded schema files without an open document', () => {
+    const engine = new DocumentEngine();
+    const outcome = engine.schemaMap([
+      { name: 'a.json', text: '{"$defs": {"x": {"type": "string"}}, "$ref": "#/$defs/x"}' },
+    ]);
+    expect(outcome).toMatchObject({ ok: true, map: { edges: [{ from: 0, to: 1, count: 1 }] } });
+    expect(engine.schemaMap([{ name: 'b.json', text: '{"a": }' }])).toMatchObject({
+      ok: false,
+      reason: 'schema-syntax',
+      file: 'b.json',
+      line: 1,
+    });
+    expect(engine.schemaMap([])).toEqual({ ok: false, reason: 'no-schema' });
+  });
+});
+
+describe('DocumentEngine XML conversion', () => {
+  it('writes the open document as XML and converts XML without replacing it', () => {
+    const engine = new DocumentEngine();
+    expect(engine.toXml(0)).toEqual({ ok: false, reason: 'no-document' });
+    openText(engine, '{"a": [1, "x"]}');
+    const outcome = engine.toXml(0);
+    expect(outcome).toMatchObject({ ok: true, escaped: 0, records: false });
+    const xml = outcome.ok ? outcome.xml : '';
+    const back = engine.fromXml({
+      input: { type: 'text', text: xml },
+      mapping: 'xpath',
+      indent: 0,
+      dropWhitespace: true,
+    });
+    expect(back).toMatchObject({ ok: true, json: '{"a":[1,"x"]}\n', encoding: 'utf-8' });
+    // The open document is unchanged.
+    expect(engine.serialize(0, false)).toBe('{"a":[1,"x"]}');
+    expect(
+      engine.fromXml({
+        input: { type: 'text', text: '<a>\n<b>' },
+        mapping: 'jsonml',
+        indent: 0,
+        dropWhitespace: true,
+      }),
+    ).toEqual({ ok: false, reason: 'xml', code: 'unexpected-end', line: 2, column: 4, name: null });
+  });
+});

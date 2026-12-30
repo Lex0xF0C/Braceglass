@@ -7,6 +7,90 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0019] - 2026-12-30
+
+- **Sync:** PR #21
+- **Tool:** Claude Code
+- **Refs:** docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md, locales/en.json, locales/ja.json
+
+### Changed
+
+- **Plan:** M4 status, the own XML parser and ZIP code in the dependency table, the name check before v1 (GitHub and web searches; npm and trademark registers left to the maintainer), and the terms found for the CSAF and SARIF schemas, which stay unbundled.
+
+### Fixed
+
+- **Project tab:** the list of saved projects no longer writes "1 documents".
+
+## [DEV-0018] - 2026-12-30
+
+- **Sync:** PR #20
+- **Tool:** Claude Code
+- **Refs:** packages/app/src/handoff.ts, packages/app/src/handoff.test.ts, packages/app/src/App.tsx, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, docs/handoff.md, README.md, README.ja.md
+
+### Added
+
+- **Hand-off from XMLens (M4):** a page of the same origin, such as XMLens on the same GitHub Pages site, can open Braceglass with `#receive` and send one JSON or XML document with `postMessage`; XML is converted with the mapping the sender names. Messages from other origins or windows are ignored. The protocol is in `docs/handoff.md` (`packages/app/src/handoff.ts`).
+
+## [DEV-0017] - 2026-12-30
+
+- **Sync:** PR #19
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/project.ts, packages/core/src/zip.ts, packages/core/src/index.ts, packages/app/src/project/, packages/app/src/panels/ProjectPanel.tsx, packages/app/src/App.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, README.md, README.ja.md
+
+### Added
+
+- **Projects (M4):** a Project tab keeps several documents together with the schema files of the Schema tab and the schema chosen for each document. Projects are saved in this browser (IndexedDB) and listed for opening or deleting, or exported to and imported from ZIP files with a `braceglass-project.json` manifest; archives without a manifest are read by file name. ZIP reading and writing (stored and DEFLATE entries through the browser's compression streams, UTF-8 names, CRC checks; no ZIP64 or encryption; unsafe paths, more than 500 files, or more than 128 MiB unpacked are refused) is in `packages/core/src/zip.ts`, the project format in `packages/core/src/project.ts`.
+
+## [DEV-0016] - 2026-12-30
+
+- **Sync:** PR #18
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/profiles.ts, packages/core/src/index.ts, packages/workers/src/engine.ts, packages/workers/src/protocol.ts, packages/app/src/App.tsx, packages/app/src/panels/StatsPanel.tsx, packages/app/src/editor/jsonEditor.ts, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, tests/fixtures/, AGENTS.md, README.md, README.ja.md
+
+### Added
+
+- **Domain profiles (M4):** CSAF 2.x, SARIF 2.1, CycloneDX, and SPDX 2/3 documents are recognized by their own marker members. The status bar names the profile, and the Statistics tab lists facts such as the title, tracking ID, product IDs, vulnerabilities, results by level, and component or package counts, each linked to its place in the document. No schema is bundled: CSAF and SARIF schemas carry the OASIS copyright notice (copying allowed, no modification), which is not on the allowed license list, so users load the official schemas themselves (`packages/core/src/profiles.ts`, `tests/fixtures/advisory.csaf.json`).
+
+### Fixed
+
+- **Editor:** the editor's scrolling area is a tab stop, so a read-only editor (large files) can be scrolled by keyboard, and axe no longer reports it once the text overflows.
+
+## [DEV-0015] - 2026-12-30
+
+- **Sync:** PR #17
+- **Tool:** Claude Code
+- **Refs:** packages/core/src/xml.ts, packages/core/src/xmljson.ts, packages/core/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/ConvertPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, docs/adr/0008-xml-json-conversion.md, README.md, README.ja.md
+
+### Added
+
+- **XML ↔ JSON conversion (M4):** a Convert tab saves the document as the XML representation of JSON in W3C XPath Functions 3.1 (`fn:json-to-xml`) and converts XML back to JSON, either from that representation (`fn:xml-to-json`) or from any XML through JsonML. Number lexemes and duplicate keys survive; strings with characters that XML cannot carry use the escaped form. XML can be opened, dropped, or pasted; its encoding is read from the byte order mark or the XML declaration. Comments, processing instructions, the document type declaration, and white-space-only text that JSON does not hold are counted in the result (ADR-0008).
+- **`parseXml`** (`packages/core/src/xml.ts`): DOM-free XML 1.0 parser with offsets; document type declarations with an internal subset and undefined entities are refused.
+
+## [DEV-0014] - 2026-12-30
+
+- **Sync:** PR #15
+- **Tool:** Claude Code
+- **Refs:** tests/e2e/playwright.config.ts, tests/e2e/app.spec.ts, tests/e2e/helpers.ts, .github/workflows/ci.yml, packages/app/src/styles.css, AGENTS.md, docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md
+
+### Added
+
+- **End-to-end tests in three browsers (M3):** the feature specs now run in Chromium, Firefox, and WebKit (performance budgets, size tiers, and offline support stay in Chromium). New tests use every M3 feature by keyboard and in Japanese, with axe checks. In Firefox, axe skips the inside of the two charts, which crashed the page there; the charts keep their titles and table alternatives.
+
+### Changed
+
+- **Compare tab:** the member-name field is wide enough for its placeholder.
+
+## [DEV-0013] - 2026-12-29
+
+- **Sync:** PR #14
+- **Tool:** Claude Code
+- **Refs:** packages/schema/src/map.ts, packages/schema/src/index.ts, packages/viz/src/graph.ts, packages/viz/src/index.ts, packages/workers/src/, packages/app/src/App.tsx, packages/app/src/panels/SchemaPanel.tsx, packages/app/src/panels/SchemaMapPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, README.md, README.ja.md
+
+### Added
+
+- **Schema reading (M3):** the Schema tab has four views: Validation, References, Definitions, and Required properties. References shows the `$ref`, `$dynamicRef`, and `$recursiveRef` graph between the loaded files and their definitions as a drawing (up to 150 nodes) and a table that lists every reference with its target or why it is unresolved; Definitions lists the entries of `$defs` and `definitions` with title, type, and how often they are referenced; Required properties lists every property of every schema with `properties`, whether it is required, its type, and its reference. The views work without an open document.
+- **`readSchemas`** (`packages/schema/src/map.ts`): walks subschemas through applicator keywords only and resolves references like the validator does (`$id`, draft-04 `id`, embedded resources, JSON Pointer fragments, `$anchor`, plain-name `id` fragments), never fetching. **`layoutGraph`** (`packages/viz/src/graph.ts`): layered graph layout with cycle breaking and barycenter ordering.
+
 ## [DEV-0012] - 2026-12-29
 
 - **Sync:** PR #13

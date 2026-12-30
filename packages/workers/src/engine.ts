@@ -11,6 +11,7 @@ import {
   computeShape,
   evaluateJsonPath,
   computeStats,
+  detectProfile,
   diffJson,
   formatJsonPatch,
   indexInParent,
@@ -41,12 +42,15 @@ import {
   type ShapeSummary,
   type TableCandidate,
   type TableLayout,
+  jsonToXml,
+  xmlToJson,
 } from '@braceglass/core';
 import {
   detectDraft,
   schemaCoverage,
   splitSummaryIssues,
   prepareValidator,
+  readSchemas,
   type LoadedSchema,
   type SchemaDraft,
   type ValidationIssue,
@@ -56,6 +60,8 @@ import type {
   DiffRequestOptions,
   DiffSide,
   DocumentInput,
+  FromXmlOutcome,
+  FromXmlRequestOptions,
   LocatedDiagnostic,
   NodeLocation,
   OpenSummary,
@@ -63,10 +69,13 @@ import type {
   QueryHit,
   QueryOutcome,
   LocatedIssue,
+  SchemaFileInput,
+  SchemaMapOutcome,
   TableCellView,
   TableCsvOptions,
   TableOutcome,
   TableRequestOptions,
+  ToXmlOutcome,
   TreemapOutcome,
   TreemapRequestOptions,
   ValidateRequestOptions,
@@ -74,7 +83,8 @@ import type {
   TreeRow,
   TreeWindow,
 } from './protocol';
-import { MAX_DIFF_LENGTH, MAX_VALIDATE_LENGTH } from './protocol';
+import { MAX_DIFF_LENGTH, MAX_VALIDATE_LENGTH, MAX_XML_LENGTH } from './protocol';
+import { decodeXml } from './xmlDecode';
 
 const MAX_LABEL = 200;
 const MAX_RESTORED_EXPANSIONS = 500;
@@ -166,6 +176,7 @@ export class DocumentEngine {
     const index = result.index;
     this.index = index;
     const stats = computeStats(index, text);
+    const profile = detectProfile(index, text);
     const t3 = now();
     this.expand(index.root);
     for (const pointer of previousPointers) {
@@ -178,6 +189,7 @@ export class DocumentEngine {
       ...base,
       ok: true,
       stats,
+      profile,
       nodeCount: index.count,
       visibleRows: this.visibleSize(index.root),
       timings: { decodeMs: t1 - t0, parseMs: t2 - t1, statsMs: t3 - t2 },
@@ -449,27 +461,11 @@ export class DocumentEngine {
       return { ok: false, reason: 'too-large' };
     }
     const t0 = now();
-    const loaded: LoadedSchema[] = [];
-    for (const file of options.schemas) {
-      const parsed = analyzeJson(file.text, { format: 'auto' });
-      if (!parsed.ok) {
-        const error =
-          parsed.diagnostics.find((d) => d.severity === 'error') ?? parsed.diagnostics[0];
-        const at = offsetToLineColumn(computeLineStarts(file.text), error?.range.start ?? 0);
-        return {
-          ok: false,
-          reason: 'schema-syntax',
-          file: file.name,
-          ...at,
-          messageKey: error?.messageKey ?? 'diagnostic.syntax.unexpected-end',
-          params: error?.params ?? {},
-        };
-      }
-      if (parsed.format === 'jsonl') {
-        return { ok: false, reason: 'invalid-schema', detail: file.name };
-      }
-      loaded.push({ name: file.name, value: toJsValue(parsed.index, file.text) });
+    const files = loadSchemaFiles(options.schemas);
+    if (!files.ok) {
+      return files;
     }
+    const loaded = files.loaded;
     const main = loaded[options.main];
     if (!main) {
       return { ok: false, reason: 'no-schema', detail: '' };
@@ -734,9 +730,93 @@ export class DocumentEngine {
     return { ok: true, root, ms: now() - t0 };
   }
 
+  /** Reads schema files into a reference graph; independent of the open document. */
+  schemaMap(schemas: readonly SchemaFileInput[]): SchemaMapOutcome {
+    if (schemas.length === 0) {
+      return { ok: false, reason: 'no-schema' };
+    }
+    const files = loadSchemaFiles(schemas);
+    return files.ok ? { ok: true, map: readSchemas(files.loaded) } : files;
+  }
+
   serialize(indent: number, sortKeys: boolean): string | null {
     return this.index ? serializeJson(this.index, this.source, { indent, sortKeys }) : null;
   }
+
+  /** The open document as the XML representation of JSON (XPath Functions 3.1 §17.5). */
+  toXml(indent: number): ToXmlOutcome {
+    const index = this.index;
+    if (!index) {
+      return { ok: false, reason: 'no-document' };
+    }
+    if (this.source.length > MAX_XML_LENGTH) {
+      return { ok: false, reason: 'too-large' };
+    }
+    const result = jsonToXml(index, this.source, { indent });
+    return { ok: true, xml: result.xml, escaped: result.escaped, records: index.synthetic };
+  }
+
+  /** Converts XML to JSON text without touching the open document. */
+  fromXml(options: FromXmlRequestOptions): FromXmlOutcome {
+    const input = options.input;
+    let text: string;
+    let encoding = 'utf-8';
+    if (input.type === 'bytes') {
+      if (input.bytes.byteLength > MAX_XML_LENGTH) {
+        return { ok: false, reason: 'too-large' };
+      }
+      const decoded = decodeXml(input.bytes);
+      if (!decoded.ok) {
+        return { ok: false, reason: 'encoding', encoding: decoded.encoding };
+      }
+      text = decoded.text;
+      encoding = decoded.encoding;
+    } else {
+      if (input.text.length > MAX_XML_LENGTH) {
+        return { ok: false, reason: 'too-large' };
+      }
+      text = input.text;
+    }
+    const result = xmlToJson(text, {
+      mapping: options.mapping,
+      indent: options.indent,
+      dropWhitespace: options.dropWhitespace,
+    });
+    if (!result.ok) {
+      const at = offsetToLineColumn(computeLineStarts(text), result.offset);
+      return { ok: false, reason: 'xml', code: result.code, ...at, name: result.name ?? null };
+    }
+    return { ok: true, json: result.json, losses: result.losses, encoding };
+  }
+}
+
+/** Parses schema files to plain values, or reports the first syntax error. */
+function loadSchemaFiles(
+  schemas: readonly SchemaFileInput[],
+):
+  | { readonly ok: true; readonly loaded: LoadedSchema[] }
+  | Extract<SchemaMapOutcome, { reason: 'schema-syntax' | 'invalid-schema' }> {
+  const loaded: LoadedSchema[] = [];
+  for (const file of schemas) {
+    const parsed = analyzeJson(file.text, { format: 'auto' });
+    if (!parsed.ok) {
+      const error = parsed.diagnostics.find((d) => d.severity === 'error') ?? parsed.diagnostics[0];
+      const at = offsetToLineColumn(computeLineStarts(file.text), error?.range.start ?? 0);
+      return {
+        ok: false,
+        reason: 'schema-syntax',
+        file: file.name,
+        ...at,
+        messageKey: error?.messageKey ?? 'diagnostic.syntax.unexpected-end',
+        params: error?.params ?? {},
+      };
+    }
+    if (parsed.format === 'jsonl') {
+      return { ok: false, reason: 'invalid-schema', detail: file.name };
+    }
+    loaded.push({ name: file.name, value: toJsValue(parsed.index, file.text) });
+  }
+  return { ok: true, loaded };
 }
 
 function childIdsOf(index: JsonIndex, id: number): number[] {

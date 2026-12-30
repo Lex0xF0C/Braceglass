@@ -1,5 +1,6 @@
 import { SCHEMA_DRAFTS, type SchemaDraft } from '@braceglass/schema';
 import type { LocatedIssue, SchemaFileInput, ValidationOutcome } from '@braceglass/workers';
+import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import type { Translate } from '../i18nContext';
 
@@ -9,8 +10,20 @@ export interface SchemaSettings {
   readonly assertFormat: boolean;
 }
 
+export type SchemaView = 'validate' | 'references' | 'definitions' | 'required';
+export const SCHEMA_VIEWS: readonly SchemaView[] = [
+  'validate',
+  'references',
+  'definitions',
+  'required',
+];
+
 export interface SchemaPanelProps {
   readonly files: readonly SchemaFileInput[];
+  readonly view: SchemaView;
+  /** Content of the reading views (references, definitions, required properties). */
+  readonly reading: ComponentChildren;
+  readonly onView: (view: SchemaView) => void;
   readonly settings: SchemaSettings;
   /** `undefined` while validating; `null` before the first run. */
   readonly outcome: ValidationOutcome | null | undefined;
@@ -65,6 +78,9 @@ const KEYWORDS = new Set([
 /** JSON Schema validation against files the user loads (plan: "JSON Schema validation"). */
 export function SchemaPanel({
   files,
+  view,
+  reading,
+  onView,
   settings,
   outcome,
   canValidate,
@@ -140,6 +156,48 @@ export function SchemaPanel({
   }
 
   const failed = outcome !== null && outcome !== undefined && (!outcome.ok || !outcome.valid);
+
+  const validation = (
+    <>
+      <p class={`schema-status${failed ? ' is-error' : ''}`} role="status" aria-live="polite">
+        {status}
+      </p>
+      {notes.map((note) => (
+        <p key={note} class="schema-line">
+          {note}
+        </p>
+      ))}
+      {outcome?.ok && outcome.issues.length > 0 ? (
+        <ul class="schema-issues" aria-label={t('schema.issuesLabel')}>
+          {outcome.issues.map((issue, position) => (
+            <li key={`${issue.pointer}-${issue.keywordLocation}-${position}`}>
+              <button type="button" class="schema-issue" onClick={() => onPick(issue)}>
+                <code class="schema-issue-pointer">
+                  {issue.pointer === '' ? '""' : issue.pointer}
+                </code>
+                <span class="schema-issue-message">
+                  {t(`schema.keyword.${KEYWORDS.has(issue.keyword) ? issue.keyword : 'other'}`, {
+                    keyword: issue.keyword,
+                  })}
+                  <span class="schema-issue-detail" lang="en">
+                    {issue.detail}
+                  </span>
+                </span>
+                <span class="schema-issue-where">
+                  {issue.line !== null && issue.column !== null
+                    ? t('problems.location', {
+                        line: formatNumber(issue.line),
+                        column: formatNumber(issue.column),
+                      })
+                    : t('schema.noLocation')}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
 
   return (
     <div class="schema">
@@ -226,43 +284,22 @@ export function SchemaPanel({
           {t('schema.loaded', { names: files.map((file) => file.name).join(', ') })}
         </p>
       ) : null}
-      <p class={`schema-status${failed ? ' is-error' : ''}`} role="status" aria-live="polite">
-        {status}
-      </p>
-      {notes.map((note) => (
-        <p key={note} class="schema-line">
-          {note}
-        </p>
-      ))}
-      {outcome?.ok && outcome.issues.length > 0 ? (
-        <ul class="schema-issues" aria-label={t('schema.issuesLabel')}>
-          {outcome.issues.map((issue, position) => (
-            <li key={`${issue.pointer}-${issue.keywordLocation}-${position}`}>
-              <button type="button" class="schema-issue" onClick={() => onPick(issue)}>
-                <code class="schema-issue-pointer">
-                  {issue.pointer === '' ? '""' : issue.pointer}
-                </code>
-                <span class="schema-issue-message">
-                  {t(`schema.keyword.${KEYWORDS.has(issue.keyword) ? issue.keyword : 'other'}`, {
-                    keyword: issue.keyword,
-                  })}
-                  <span class="schema-issue-detail" lang="en">
-                    {issue.detail}
-                  </span>
-                </span>
-                <span class="schema-issue-where">
-                  {issue.line !== null && issue.column !== null
-                    ? t('problems.location', {
-                        line: formatNumber(issue.line),
-                        column: formatNumber(issue.column),
-                      })
-                    : t('schema.noLocation')}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <fieldset class="segmented schema-views">
+        <legend class="visually-hidden">{t('schema.view')}</legend>
+        {SCHEMA_VIEWS.map((value) => (
+          <label key={value} class="field">
+            <input
+              type="radio"
+              name="schema-view"
+              value={value}
+              checked={view === value}
+              onChange={() => onView(value)}
+            />
+            <span>{t(`schema.view.${value}`)}</span>
+          </label>
+        ))}
+      </fieldset>
+      {view === 'validate' ? validation : reading}
     </div>
   );
 }

@@ -226,6 +226,9 @@ export function mountJsonEditor(options: JsonEditorOptions): JsonEditor {
     root: shadowRoot,
     state: buildState('', 'edit', true),
   });
+  // The scroller is a tab stop so that a read-only editor (large files, not contenteditable) can be
+  // scrolled by keyboard; axe also needs it, because it does not count contenteditable as focusable.
+  view.scrollDOM.tabIndex = 0;
 
   return {
     getText: () => view.state.doc.toString(),

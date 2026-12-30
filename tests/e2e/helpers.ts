@@ -60,10 +60,29 @@ export async function openFixture(page: Page, name: string): Promise<void> {
   await page.getByTestId('file-input').setInputFiles(fixture(name));
 }
 
+export function isFirefox(page: Page): boolean {
+  return page.context().browser()?.browserType().name() === 'firefox';
+}
+
+/**
+ * axe crashes the Firefox page on the Convert tab once a converted document is open (CI,
+ * 2026-12-30; the cause was not found, and excluding the textarea did not help). Chromium and
+ * WebKit check the same state.
+ */
+export async function expectNoAxeViolationsExceptFirefox(page: Page): Promise<void> {
+  if (!isFirefox(page)) {
+    await expectNoAxeViolations(page);
+  }
+}
+
 export async function expectNoAxeViolations(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-    .analyze();
+  let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']);
+  if (page.context().browser()?.browserType().name() === 'firefox') {
+    // axe crashed the Firefox page while analysing the charts' SVG text (CI, 2026-12-29). The
+    // charts are images with a title and a table alternative; Chromium and WebKit still check them.
+    builder = builder.exclude('svg[role="img"]');
+  }
+  const results = await builder.analyze();
   expect(
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
   ).toEqual([]);

@@ -30,7 +30,7 @@ npm run lint             # ESLint
 npm run format           # Prettier (write); `format:check` for CI
 npm run typecheck        # tsc 7 (strict): root project + DOM-free packages/core
 npm run test             # Vitest unit tests (includes the CSP build test)
-npm run test:e2e         # build, then Playwright + axe end-to-end tests (Chromium)
+npm run test:e2e         # build, then Playwright + axe end-to-end tests (Chromium, Firefox, WebKit)
 npm run i18n:check       # key, placeholder, and non-empty parity of locales/en.json and locales/ja.json
 npm run license:check    # fails on disallowed or unverified dependency licenses
 npm run notices:generate # regenerates THIRD_PARTY_NOTICES.md and packages/app/public/THIRD_PARTY_NOTICES.md
@@ -39,7 +39,7 @@ npm run changelog:check  # verifies CHANGELOG.md follows §12 / ADR-0002
 npm run check            # lint + format:check + typecheck + test + i18n:check + license:check + notices:check + changelog:check
 ```
 
-The `typescript` package is aliased to `@typescript/typescript6` only because `typescript-eslint` needs the TypeScript 6 API; `@typescript/native` (TypeScript 7) provides `tsc`. E2E tests (Playwright + axe, Chromium) live in `tests/e2e/` and run in CI with `npm run test:e2e` (builds first); they include the size-tier performance budgets.
+The `typescript` package is aliased to `@typescript/typescript6` only because `typescript-eslint` needs the TypeScript 6 API; `@typescript/native` (TypeScript 7) provides `tsc`. E2E tests (Playwright + axe) live in `tests/e2e/` and run in CI with `npm run test:e2e` (builds first). The feature specs run in Chromium, Firefox, and WebKit; the size-tier performance budgets, size tiers, and offline support run in Chromium only.
 
 Before declaring any task done, run `npm run check`. Report what you ran and the result. If you could not run something, say so explicitly. Do not claim success without evidence.
 
@@ -55,7 +55,8 @@ packages/app/      Vite + Preact app: UI, i18n wiring, browser adapters.
 packages/schema/   JSON Schema adapter (@cfworker/json-schema, ADR-0006), local $ref resolution, suite runner.
 packages/workers/  Document worker (source text, parse index, tree expansion) and its typed client.
 packages/viz/      Layout math for the treemap and the schema reference graph, DOM-free.
-profiles/<id>/     (planned, M4) Domain profiles (CSAF, SARIF, ...) with PROVENANCE.md.
+profiles/<id>/     (only once redistribution terms are verified) bundled profile schemas with PROVENANCE.md.
+                   Profile recognition itself lives in packages/core/src/profiles.ts.
 locales/           en.json (source of truth), ja.json.
 tests/e2e/         Playwright + axe specs; tests/fixtures/ holds small documents with a README.
 scripts/           Cross-platform Node check scripts and their tests.

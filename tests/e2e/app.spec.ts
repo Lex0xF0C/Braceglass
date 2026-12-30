@@ -1,9 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { Buffer } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
 import {
   cspViolations,
   downloadedText,
   editorContent,
   expectNoAxeViolations,
+  expectNoAxeViolationsExceptFirefox,
   fixture,
   openApp,
   openFixture,
@@ -336,7 +339,7 @@ test.describe('Open and read (M1)', () => {
     await expect(panel.getByRole('status')).toContainText('/store');
 
     // The table lists the same values; its buttons work with the keyboard.
-    await panel.getByLabel(t('en', 'treemap.view.table')).check();
+    await panel.getByRole('radio', { name: t('en', 'treemap.view.table') }).check();
     const table = panel.getByRole('table', { name: /^Treemap of \/store/ });
     const books = table.getByRole('button', { name: t('en', 'treemap.open', { name: 'books' }) });
     await books.focus();
@@ -355,6 +358,50 @@ test.describe('Open and read (M1)', () => {
     const png = page.waitForEvent('download');
     await panel.getByRole('button', { name: t('en', 'treemap.savePng') }).click();
     expect((await png).suggestedFilename()).toBe('sample-treemap.png');
+  });
+
+  test('reads schema references, definitions, and required properties', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('tab', { name: t('en', 'panel.schema') }).click();
+    const panel = page.getByRole('tabpanel');
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    // Reading works without an open document.
+    await panel.getByRole('radio', { name: t('en', 'schema.view.references') }).check();
+    await expect(panel.getByRole('status').last()).toHaveText(
+      t('en', 'schemaMap.referenceSummary', { count: 1, resolved: 1, unresolved: 0 }),
+    );
+    const graph = panel.getByRole('img', { name: /^Reference graph/ });
+    await expect(graph.locator('[data-node="person"]')).toHaveCount(1);
+    const references = panel.getByRole('table', { name: t('en', 'schemaMap.referencesCaption') });
+    await expect(references.getByRole('row').nth(1)).toContainText(
+      'defs.schema.json#/$defs/person',
+    );
+    await expect(references.getByRole('row').nth(1)).toContainText(
+      t('en', 'schemaMap.status.resolved'),
+    );
+    await expectNoAxeViolations(page);
+
+    await panel.getByRole('radio', { name: t('en', 'schema.view.definitions') }).check();
+    const definitions = panel.getByRole('table', {
+      name: t('en', 'schemaMap.definitionsCaption'),
+    });
+    await expect(definitions.getByRole('row', { name: /person/ })).toContainText('/$defs/person');
+
+    // Arrow keys move between the views like any radio group.
+    await panel
+      .getByRole('radio', { name: t('en', 'schema.view.definitions') })
+      .press('ArrowRight');
+    await expect(panel.getByRole('radio', { name: t('en', 'schema.view.required') })).toBeChecked();
+    const required = panel.getByRole('table', { name: t('en', 'schemaMap.requiredCaption') });
+    await expect(required.getByRole('row', { name: /name/ })).toContainText(
+      t('en', 'schemaMap.yes'),
+    );
+    await expect(required.getByRole('row', { name: /email/ })).toContainText(
+      t('en', 'schemaMap.no'),
+    );
+    await expectNoAxeViolations(page);
   });
 
   test('works in Japanese', async ({ page }) => {
@@ -387,5 +434,415 @@ test.describe('Open and read (M1)', () => {
       t('ja', 'schema.invalid', { count: 2 }),
     );
     await expectNoAxeViolations(page);
+  });
+
+  test('M3 features work with the keyboard', async ({ page }) => {
+    await openApp(page);
+    const panel = page.getByRole('tabpanel');
+    const pressOn = async (locator: Locator, key: string) => {
+      await locator.focus();
+      await page.keyboard.press(key);
+    };
+    const chooser = page.waitForEvent('filechooser');
+    await pressOn(page.getByRole('button', { name: t('en', 'toolbar.open') }), 'Enter');
+    await (await chooser).setFiles(fixture('people.json'));
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
+
+    // Tabs: arrow keys from Problems to Table.
+    await pressOn(page.getByRole('tab', { name: /Problems/ }), 'ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const tableTab = page.getByRole('tab', { name: t('en', 'panel.table') });
+    await expect(tableTab).toHaveAttribute('aria-selected', 'true');
+    await expect(tableTab).toBeFocused();
+    await pressOn(
+      panel.getByRole('button', { name: t('en', 'table.reveal', { index: 0 }) }),
+      'Enter',
+    );
+    await expect(page.getByTestId('pointer')).toHaveText('/people/0');
+
+    // Treemap: the table view, then open a container.
+    await pressOn(tableTab, 'ArrowRight');
+    await expect(page.getByRole('tab', { name: t('en', 'panel.treemap') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await pressOn(panel.getByRole('radio', { name: t('en', 'treemap.view.chart') }), 'ArrowRight');
+    await expect(panel.getByRole('radio', { name: t('en', 'treemap.view.table') })).toBeChecked();
+    await pressOn(
+      panel.getByRole('button', { name: t('en', 'treemap.open', { name: 'people' }) }),
+      'Enter',
+    );
+    await expect(panel.getByRole('status')).toContainText('/people');
+
+    // Compare: load, key, compare, reveal, and save.
+    await pressOn(page.getByRole('tab', { name: t('en', 'panel.treemap') }), 'ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: t('en', 'panel.diff') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const diffChooser = page.waitForEvent('filechooser');
+    await pressOn(panel.getByRole('button', { name: t('en', 'diff.load') }), 'Enter');
+    await (await diffChooser).setFiles(fixture('people-v2.json'));
+    await expect(panel.getByRole('status')).toContainText(t('en', 'diff.changes', { count: 7 }));
+    await panel.getByLabel(t('en', 'diff.arrayKey')).focus();
+    await page.keyboard.type('name');
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('status')).toContainText(t('en', 'diff.changes', { count: 4 }));
+    await pressOn(panel.getByRole('button', { name: '/people/0/email' }), 'Enter');
+    await expect(page.getByTestId('pointer')).toHaveText('/people/1/email');
+    const download = page.waitForEvent('download');
+    await pressOn(panel.getByRole('button', { name: t('en', 'diff.export') }), 'Enter');
+    expect((await download).suggestedFilename()).toBe('people.patch.json');
+
+    // Schema: load files, validate, and switch to the reading views.
+    await pressOn(page.getByRole('tab', { name: t('en', 'panel.diff') }), 'ArrowLeft');
+    const schemaChooser = page.waitForEvent('filechooser');
+    await pressOn(panel.getByRole('button', { name: t('en', 'schema.load') }), 'Enter');
+    await (
+      await schemaChooser
+    ).setFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    // The files are read asynchronously; Validate is enabled once they are loaded.
+    const validate = panel.getByRole('button', { name: t('en', 'schema.validate') });
+    await expect(validate).toBeEnabled();
+    await pressOn(validate, 'Enter');
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'schema.invalid', { count: 2 }));
+    await pressOn(
+      panel.getByRole('radio', { name: t('en', 'schema.view.validate') }),
+      'ArrowRight',
+    );
+    await expect(
+      panel.getByRole('radio', { name: t('en', 'schema.view.references') }),
+    ).toBeChecked();
+    await expect(
+      panel.getByRole('table', { name: t('en', 'schemaMap.referencesCaption') }),
+    ).toBeVisible();
+  });
+
+  test('M3 features work in Japanese', async ({ page }) => {
+    await openApp(page, 'ja');
+    await openFixture(page, 'people.json');
+    const panel = page.getByRole('tabpanel');
+
+    await page.getByRole('tab', { name: t('ja', 'panel.table') }).click();
+    await expect(
+      panel.getByRole('table', {
+        name: t('ja', 'table.caption', { pointer: '/people', items: 2 }),
+      }),
+    ).toBeVisible();
+    await expect(panel.getByRole('status')).toHaveText(
+      t('ja', 'table.rows', { from: 1, to: 2, total: 2 }),
+    );
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('tab', { name: t('ja', 'panel.treemap') }).click();
+    await expect(
+      panel.getByRole('img', {
+        name: new RegExp(`^${t('ja', 'treemap.root')} のツリーマップ`),
+      }),
+    ).toBeVisible();
+    await panel.getByRole('radio', { name: t('ja', 'treemap.view.table') }).check();
+    await expect(
+      panel.getByRole('columnheader', { name: t('ja', 'treemap.column.share') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('tab', { name: t('ja', 'panel.diff') }).click();
+    await page.getByTestId('diff-input').setInputFiles(fixture('people-v2.json'));
+    await expect(panel.getByRole('status')).toHaveText(
+      `${t('ja', 'diff.changes', { count: 7 })} ${t('ja', 'diff.counts', {
+        added: 1,
+        removed: 0,
+        changed: 6,
+        moved: 0,
+      })}`,
+    );
+    await expect(
+      panel.getByRole('columnheader', { name: t('ja', 'diff.column.before') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('tab', { name: t('ja', 'panel.schema') }).click();
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    await panel.getByRole('radio', { name: t('ja', 'schema.view.references') }).check();
+    await expect(panel.getByRole('status').last()).toHaveText(
+      t('ja', 'schemaMap.referenceSummary', { count: 1, resolved: 1, unresolved: 0 }),
+    );
+    await expectNoAxeViolations(page);
+    await panel.getByRole('radio', { name: t('ja', 'schema.view.required') }).check();
+    await expect(
+      panel.getByRole('table', { name: t('ja', 'schemaMap.requiredCaption') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('Connect (M4)', () => {
+  test('saves a document as XML and converts the XML back', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'sample.json');
+    // A duplicate key and an integer beyond 2^53.
+    const problems = page.getByRole('tab', { name: /^Problems/ });
+    await expect(problems).toHaveText(t('en', 'panel.problemsCount', { count: 2 }));
+    await page.getByRole('tab', { name: t('en', 'panel.convert') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expectNoAxeViolations(page);
+
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'convert.saveXml') }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('sample.xml');
+    const xml = await downloadedText(file);
+    expect(xml).toContain('<map xmlns="http://www.w3.org/2005/xpath-functions">');
+    expect(xml).toContain('>12345678901234567890</number>');
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.saved', { name: 'sample.xml' }),
+    );
+
+    await page.getByTestId('xml-input').setInputFiles({
+      name: 'sample.xml',
+      mimeType: 'application/xml',
+      buffer: Buffer.from(xml, 'utf-8'),
+    });
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.converted', {
+        source: 'sample.xml',
+        target: 'sample.json',
+        encoding: 'utf-8',
+      }),
+    );
+    // Duplicate keys and the big integer survive the round trip, so the warnings are the same.
+    await expect(problems).toHaveText(t('en', 'panel.problemsCount', { count: 2 }));
+    await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
+  });
+
+  test('converts any XML with JsonML from pasted text by keyboard', async ({ page }) => {
+    await openApp(page);
+    const convertTab = page.getByRole('tab', { name: t('en', 'panel.convert') });
+    await page.getByRole('tab', { name: /^Problems/ }).focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    await expect(convertTab).toBeFocused();
+    const panel = page.getByRole('tabpanel');
+    const mapping = panel.getByLabel(t('en', 'convert.mapping'));
+    await mapping.selectOption('jsonml');
+    await panel
+      .getByLabel(t('en', 'convert.xmlText'))
+      .fill('<!-- note --><order id="7"><item>pen</item>\n<item>ink</item></order>');
+    await panel.getByRole('button', { name: t('en', 'convert.convertText') }).focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.converted', {
+        source: t('en', 'convert.pastedName'),
+        target: 'converted.json',
+        encoding: 'utf-8',
+      }),
+    );
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.lost', {
+        items: [
+          t('en', 'convert.lost.comments', { count: 1 }),
+          t('en', 'convert.lost.whitespace', { count: 1 }),
+        ].join(t('en', 'convert.listSeparator')),
+      }),
+    );
+    await expect(editorContent(page)).toContainText('"order"');
+    await expect(editorContent(page)).toContainText('"id": "7"');
+
+    // XML in the JSON representation only is refused with the XPath mapping.
+    await mapping.selectOption('xpath');
+    await panel.getByLabel(t('en', 'convert.xmlText')).fill('<order/>');
+    await panel.getByRole('button', { name: t('en', 'convert.convertText') }).click();
+    await expect(panel.getByRole('status')).toContainText(
+      t('en', 'convert.error.xml', {
+        line: 1,
+        column: 1,
+        message: t('en', 'convert.error.code.not-json-xml', { name: 'order' }),
+      }),
+    );
+    await expectNoAxeViolationsExceptFirefox(page);
+  });
+
+  test('converts in Japanese', async ({ page }) => {
+    await openApp(page, 'ja');
+    await page.getByRole('tab', { name: t('ja', 'panel.convert') }).click();
+    const panel = page.getByRole('tabpanel');
+    await panel.getByLabel(t('ja', 'convert.mapping')).selectOption('jsonml');
+    await panel.getByLabel(t('ja', 'convert.xmlText')).fill('<名前>値</名前>');
+    await panel.getByRole('button', { name: t('ja', 'convert.convertText') }).click();
+    await expect(panel.getByRole('status')).toContainText(
+      t('ja', 'convert.converted', {
+        source: t('ja', 'convert.pastedName'),
+        target: 'converted.json',
+        encoding: 'utf-8',
+      }),
+    );
+    await expect(editorContent(page)).toContainText('"名前"');
+    await expectNoAxeViolationsExceptFirefox(page);
+  });
+
+  test('recognizes a CSAF advisory and summarizes it', async ({ page }) => {
+    await openApp(page);
+    await openFixture(page, 'advisory.csaf.json');
+    await expect(page.getByTestId('profile')).toHaveText(
+      t('en', 'profile.status', { name: 'CSAF', version: '2.0' }),
+    );
+    await page.getByRole('tab', { name: t('en', 'panel.stats') }).click();
+    const panel = page.getByRole('tabpanel');
+    const table = panel.getByRole('table', {
+      name: t('en', 'profile.caption', { name: 'CSAF', version: '2.0' }),
+    });
+    await expect(
+      table.getByRole('row', { name: new RegExp(t('en', 'profile.fact.products')) }),
+    ).toContainText('2');
+    await table.getByRole('button', { name: 'EXAMPLE-2026-0001' }).click();
+    await expect(page.getByTestId('pointer')).toHaveText('/document/tracking/id');
+    await expect(panel.getByText(t('en', 'profile.schemaNote', { name: 'CSAF' }))).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('combobox', { name: t('en', 'toolbar.language') }).selectOption('ja');
+    await expect(
+      panel.getByRole('table', {
+        name: t('ja', 'profile.caption', { name: 'CSAF', version: '2.0' }),
+      }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole('rowheader', { name: t('ja', 'profile.fact.vulnerabilities') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('keeps documents and schemas in a project, exports and imports ZIP, and saves it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openFixture(page, 'people.json');
+    await page.getByRole('tab', { name: t('en', 'panel.schema') }).click();
+    await page
+      .getByTestId('schema-input')
+      .setInputFiles([fixture('people.schema.json'), fixture('defs.schema.json')]);
+    await expect(page.getByRole('status').first()).toHaveText(
+      t('en', 'notice.schemasLoaded', { names: 'people.schema.json, defs.schema.json' }),
+    );
+    await page.getByRole('tab', { name: t('en', 'panel.project') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'project.hint'));
+    await panel.getByLabel(t('en', 'project.name')).fill('Shop data');
+    await panel.getByRole('button', { name: t('en', 'project.addCurrent') }).click();
+    await page
+      .getByTestId('project-files-input')
+      .setInputFiles([fixture('people-v2.json'), fixture('sample.json')]);
+    const documents = panel.getByRole('table', {
+      name: t('en', 'project.documentsCaption', { count: 3 }),
+    });
+    await expect(documents.getByRole('row')).toHaveCount(4);
+    await expect(
+      documents.getByRole('combobox', {
+        name: t('en', 'project.schemaFor', { name: 'people.json' }),
+      }),
+    ).toHaveValue('people.schema.json');
+    await expectNoAxeViolations(page);
+
+    await documents.getByRole('button', { name: 'sample.json', exact: true }).click();
+    await expect(editorContent(page)).toContainText('Corner shop');
+
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t('en', 'project.export') }).click();
+    const file = await download;
+    // WebKit replaces the space in download names.
+    expect(file.suggestedFilename()).toMatch(/^Shop[ _]data\.zip$/);
+    const zip = await readFile(await file.path());
+
+    page.once('dialog', (dialog) => void dialog.accept());
+    await panel.getByRole('button', { name: t('en', 'project.new') }).click();
+    await expect(panel.getByRole('status')).toHaveText(t('en', 'project.cleared'));
+    await page.getByTestId('project-zip-input').setInputFiles({
+      name: 'Shop data.zip',
+      mimeType: 'application/zip',
+      buffer: zip,
+    });
+    await expect(panel.getByRole('status')).toHaveText(
+      t('en', 'project.imported', { name: 'Shop data', documents: 3, schemas: 2 }),
+    );
+    await expect(documents.getByRole('row')).toHaveCount(4);
+    await expect(
+      documents.getByRole('combobox', {
+        name: t('en', 'project.schemaFor', { name: 'people.json' }),
+      }),
+    ).toHaveValue('people.schema.json');
+    // The document that was open when exporting is open again.
+    await expect(editorContent(page)).toContainText('Corner shop');
+
+    await panel.getByRole('button', { name: t('en', 'project.save') }).click();
+    await expect(panel.getByRole('status')).toHaveText(
+      t('en', 'project.saved', { name: 'Shop data' }),
+    );
+    await page.reload();
+    await page.getByRole('tab', { name: t('en', 'panel.project') }).click();
+    const saved = page
+      .getByRole('tabpanel')
+      .getByRole('table', { name: t('en', 'project.savedCaption') });
+    await saved
+      .getByRole('button', { name: t('en', 'project.openSavedNamed', { name: 'Shop data' }) })
+      .click();
+    await expect(page.getByRole('tabpanel').getByRole('status')).toHaveText(
+      t('en', 'project.loaded', { name: 'Shop data', documents: 3, schemas: 2 }),
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test('shows the project tab in Japanese', async ({ page }) => {
+    await openApp(page, 'ja');
+    await page.getByRole('tab', { name: t('ja', 'panel.project') }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('status')).toHaveText(t('ja', 'project.hint'));
+    await openFixture(page, 'sample.json');
+    await panel.getByRole('button', { name: t('ja', 'project.addCurrent') }).click();
+    await expect(panel.getByRole('status')).toHaveText(
+      t('ja', 'project.added', { name: 'sample.json' }),
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test('receives a document from a same-origin page that opened it', async ({ page }) => {
+    await openApp(page);
+    const popup = page.waitForEvent('popup');
+    await page.evaluate(() => {
+      const target = window.open('./#receive', '_blank');
+      window.addEventListener('message', (event) => {
+        const data = event.data as { type?: string } | null;
+        if (
+          event.origin === location.origin &&
+          event.source === target &&
+          data?.type === 'braceglass:ready'
+        ) {
+          target?.postMessage(
+            {
+              type: 'braceglass:open',
+              version: 1,
+              name: 'catalog.xml',
+              mediaType: 'application/xml',
+              text: '<catalog><book id="1">Rivers</book></catalog>',
+              mapping: 'jsonml',
+            },
+            location.origin,
+          );
+        }
+      });
+    });
+    const received = await popup;
+    await expect(received.getByRole('tabpanel').getByRole('status')).toContainText(
+      t('en', 'convert.converted', {
+        source: 'catalog.xml',
+        target: 'catalog.json',
+        encoding: 'utf-8',
+      }),
+    );
+    await expect(editorContent(received)).toContainText('"Rivers"');
+    expect(new URL(received.url()).hash).toBe('');
   });
 });

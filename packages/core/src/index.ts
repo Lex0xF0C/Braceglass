@@ -103,3 +103,42 @@ export {
   type TableRowIds,
 } from './table';
 export { toJsValue, type JsonValue } from './value';
+export {
+  DEFAULT_XML_MAX_DEPTH,
+  parseXml,
+  type XmlAttribute,
+  type XmlChild,
+  type XmlElement,
+  type XmlErrorCode,
+  type XmlParseResult,
+} from './xml';
+export {
+  FN_NAMESPACE,
+  jsonToXml,
+  xmlToJson,
+  type JsonToXmlResult,
+  type XmlConversionErrorCode,
+  type XmlLosses,
+  type XmlMapping,
+  type XmlToJsonResult,
+} from './xmljson';
+export { detectProfile, type ProfileFact, type ProfileId, type ProfileMatch } from './profiles';
+export {
+  PROJECT_MANIFEST,
+  projectArchiveFiles,
+  projectFromFiles,
+  safeFileName,
+  uniqueName,
+  type Project,
+  type ProjectDocument,
+  type ProjectFile,
+} from './project';
+export {
+  crc32,
+  readZip,
+  utf8Encode,
+  writeZip,
+  type ZipEntry,
+  type ZipEntryInput,
+  type ZipErrorCode,
+} from './zip';

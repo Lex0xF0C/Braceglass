@@ -36,5 +36,11 @@ export function handleRequest(engine: DocumentEngine, request: WorkerRequest): W
       return { op: 'tableCsv', text: engine.tableCsv(request.options) };
     case 'treemap':
       return { op: 'treemap', outcome: engine.treemap(request.options) };
+    case 'schemaMap':
+      return { op: 'schemaMap', outcome: engine.schemaMap(request.schemas) };
+    case 'toXml':
+      return { op: 'toXml', outcome: engine.toXml(request.indent) };
+    case 'fromXml':
+      return { op: 'fromXml', outcome: engine.fromXml(request.options) };
   }
 }

@@ -9,12 +9,17 @@ import type {
   DiffOutcome,
   DiffRequestOptions,
   DocumentInput,
+  FromXmlOutcome,
+  FromXmlRequestOptions,
   NodeLocation,
   OpenSummary,
   QueryOutcome,
+  SchemaFileInput,
+  SchemaMapOutcome,
   TableCsvOptions,
   TableOutcome,
   TableRequestOptions,
+  ToXmlOutcome,
   TreemapOutcome,
   TreemapRequestOptions,
   ValidateRequestOptions,
@@ -261,6 +266,34 @@ export class DocumentClient {
   async treemap(options: TreemapRequestOptions): Promise<TreemapOutcome> {
     const result = await this.send({ op: 'treemap', options }, this.openTimeoutMs);
     if (result.op !== 'treemap') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
+  }
+
+  /** Reference graph, definitions, and required properties of schema files. */
+  async schemaMap(schemas: readonly SchemaFileInput[]): Promise<SchemaMapOutcome> {
+    const result = await this.send({ op: 'schemaMap', schemas }, this.openTimeoutMs);
+    if (result.op !== 'schemaMap') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
+  }
+
+  /** The open document as the XML representation of JSON. */
+  async toXml(indent: number): Promise<ToXmlOutcome> {
+    const result = await this.send({ op: 'toXml', indent }, this.openTimeoutMs);
+    if (result.op !== 'toXml') {
+      throw new WorkerRequestError('failed', 'Unexpected reply');
+    }
+    return result.outcome;
+  }
+
+  /** Converts an XML document to JSON text; the open document is not changed. */
+  async fromXml(options: FromXmlRequestOptions): Promise<FromXmlOutcome> {
+    const transfer = options.input.type === 'bytes' ? [options.input.bytes] : [];
+    const result = await this.send({ op: 'fromXml', options }, this.openTimeoutMs, transfer);
+    if (result.op !== 'fromXml') {
       throw new WorkerRequestError('failed', 'Unexpected reply');
     }
     return result.outcome;
