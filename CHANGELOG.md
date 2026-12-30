@@ -5,6 +5,14 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0014] - 2026-12-30
+
+- **Sync:** PR #15
+- **Tool:** Claude Code
+- **Refs:** tests/e2e/playwright.config.ts, tests/e2e/app.spec.ts, tests/e2e/helpers.ts, .github/workflows/ci.yml, packages/app/src/styles.css, AGENTS.md, docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md
+
 ### Added
 
 - **End-to-end tests in three browsers (M3):** the feature specs now run in Chromium, Firefox, and WebKit (performance budgets, size tiers, and offline support stay in Chromium). New tests use every M3 feature by keyboard and in Japanese, with axe checks. In Firefox, axe skips the inside of the two charts, which crashed the page there; the charts keep their titles and table alternatives.
