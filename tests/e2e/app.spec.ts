@@ -474,7 +474,9 @@ test.describe('Open and read (M1)', () => {
     await expect(panel.getByRole('status')).toContainText('/people');
 
     // Compare: load, key, compare, reveal, and save.
-    await pressOn(page.getByRole('tab', { name: t('en', 'panel.treemap') }), 'End');
+    await pressOn(page.getByRole('tab', { name: t('en', 'panel.treemap') }), 'ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('tab', { name: t('en', 'panel.diff') })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -581,8 +583,9 @@ test.describe('Connect (M4)', () => {
   test('saves a document as XML and converts the XML back', async ({ page }) => {
     await openApp(page);
     await openFixture(page, 'sample.json');
+    // A duplicate key and an integer beyond 2^53.
     const problems = page.getByRole('tab', { name: /^Problems/ });
-    const before = await problems.textContent();
+    await expect(problems).toHaveText(t('en', 'panel.problemsCount', { count: 2 }));
     await page.getByRole('tab', { name: t('en', 'panel.convert') }).click();
     const panel = page.getByRole('tabpanel');
     await expectNoAxeViolations(page);
@@ -611,7 +614,7 @@ test.describe('Connect (M4)', () => {
       }),
     );
     // Duplicate keys and the big integer survive the round trip, so the warnings are the same.
-    await expect(problems).toHaveText(before ?? '');
+    await expect(problems).toHaveText(t('en', 'panel.problemsCount', { count: 2 }));
     await expect(page.getByTestId('format')).toHaveText(t('en', 'format.json'));
   });
 

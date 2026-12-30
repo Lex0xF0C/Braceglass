@@ -66,6 +66,9 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
     // axe crashed the Firefox page while analysing the charts' SVG text (CI, 2026-12-29). The
     // charts are images with a title and a table alternative; Chromium and WebKit still check them.
     builder = builder.exclude('svg[role="img"]');
+    // It also crashed the Firefox page on a filled textarea (CI, 2026-12-30); the textarea has a
+    // visible label, and Chromium and WebKit still check it.
+    builder = builder.exclude('textarea');
   }
   const results = await builder.analyze();
   expect(
