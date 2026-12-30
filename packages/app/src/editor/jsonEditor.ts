@@ -160,7 +160,9 @@ export function mountJsonEditor(options: JsonEditorOptions): JsonEditor {
   let applyingDocument = false;
 
   const labelExtension = (): Extension => [
-    EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
+    // An explicit tab stop: WebKit does not report a contenteditable element as focusable, and a
+    // read-only editor is not contenteditable, but both must be reachable by keyboard to scroll.
+    EditorView.contentAttributes.of({ 'aria-label': ariaLabel, tabindex: '0' }),
     placeholder(placeholderText),
   ];
 
