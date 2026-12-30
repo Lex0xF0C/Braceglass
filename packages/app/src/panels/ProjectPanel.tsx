@@ -142,7 +142,7 @@ export function ProjectPanel({
         role="status"
         aria-live="polite"
       >
-        {status ? t(status.key, status.params) : empty ? t('project.hint') : ''}
+        {status ? t(status.key, status.params) : documents.length === 0 ? t('project.hint') : ''}
       </p>
       {documents.length > 0 ? (
         <table class="data-table project-table">

@@ -625,6 +625,7 @@ test.describe('Connect (M4)', () => {
     const convertTab = page.getByRole('tab', { name: t('en', 'panel.convert') });
     await page.getByRole('tab', { name: /^Problems/ }).focus();
     await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
     await expect(convertTab).toBeFocused();
     const panel = page.getByRole('tabpanel');
     const mapping = panel.getByLabel(t('en', 'convert.mapping'));
