@@ -5,7 +5,11 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
-(none)
+- **Refs:** packages/core/src/profiles.ts, packages/core/src/index.ts, packages/workers/src/engine.ts, packages/workers/src/protocol.ts, packages/app/src/App.tsx, packages/app/src/panels/StatsPanel.tsx, packages/app/src/styles.css, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, tests/fixtures/, AGENTS.md, README.md, README.ja.md
+
+### Added
+
+- **Domain profiles (M4):** CSAF 2.x, SARIF 2.1, CycloneDX, and SPDX 2/3 documents are recognized by their own marker members. The status bar names the profile, and the Statistics tab lists facts such as the title, tracking ID, product IDs, vulnerabilities, results by level, and component or package counts, each linked to its place in the document. No schema is bundled: CSAF and SARIF schemas carry the OASIS copyright notice (copying allowed, no modification), which is not on the allowed license list, so users load the official schemas themselves (`packages/core/src/profiles.ts`, `tests/fixtures/advisory.csaf.json`).
 
 ## [DEV-0015] - 2026-12-30
 
