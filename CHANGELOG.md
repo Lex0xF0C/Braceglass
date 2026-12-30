@@ -5,6 +5,12 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 ## [Pending]
 
+(none)
+
+## [DEV-0018] - 2026-12-30
+
+- **Sync:** PR #20
+- **Tool:** Claude Code
 - **Refs:** packages/app/src/handoff.ts, packages/app/src/handoff.test.ts, packages/app/src/App.tsx, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, docs/handoff.md, README.md, README.ja.md
 
 ### Added
