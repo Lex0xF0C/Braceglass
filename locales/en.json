@@ -527,6 +527,7 @@
   "notice.copied.jsonPath": "JSONPath copied.",
   "notice.copyFailed": "Copying to the clipboard failed.",
   "notice.schemasLoaded": "Loaded schema {names}.",
+  "notice.handoff": "Received {name} from another tab.",
   "notice.schemaTooLarge": "{name} is larger than {limit} and was not loaded.",
   "notice.schemaReadFailed": "The schema file could not be read.",
   "diagnostic.syntax.empty": "The document is empty.",

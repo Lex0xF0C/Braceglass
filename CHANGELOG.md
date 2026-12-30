@@ -7,6 +7,16 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0018] - 2026-12-30
+
+- **Sync:** PR #20
+- **Tool:** Claude Code
+- **Refs:** packages/app/src/handoff.ts, packages/app/src/handoff.test.ts, packages/app/src/App.tsx, locales/en.json, locales/ja.json, tests/e2e/app.spec.ts, docs/handoff.md, README.md, README.ja.md
+
+### Added
+
+- **Hand-off from XMLens (M4):** a page of the same origin, such as XMLens on the same GitHub Pages site, can open Braceglass with `#receive` and send one JSON or XML document with `postMessage`; XML is converted with the mapping the sender names. Messages from other origins or windows are ignored. The protocol is in `docs/handoff.md` (`packages/app/src/handoff.ts`).
+
 ## [DEV-0017] - 2026-12-30
 
 - **Sync:** PR #19

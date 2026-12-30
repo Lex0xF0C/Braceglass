@@ -807,4 +807,42 @@ test.describe('Connect (M4)', () => {
     );
     await expectNoAxeViolations(page);
   });
+
+  test('receives a document from a same-origin page that opened it', async ({ page }) => {
+    await openApp(page);
+    const popup = page.waitForEvent('popup');
+    await page.evaluate(() => {
+      const target = window.open('./#receive', '_blank');
+      window.addEventListener('message', (event) => {
+        const data = event.data as { type?: string } | null;
+        if (
+          event.origin === location.origin &&
+          event.source === target &&
+          data?.type === 'braceglass:ready'
+        ) {
+          target?.postMessage(
+            {
+              type: 'braceglass:open',
+              version: 1,
+              name: 'catalog.xml',
+              mediaType: 'application/xml',
+              text: '<catalog><book id="1">Rivers</book></catalog>',
+              mapping: 'jsonml',
+            },
+            location.origin,
+          );
+        }
+      });
+    });
+    const received = await popup;
+    await expect(received.getByRole('tabpanel').getByRole('status')).toContainText(
+      t('en', 'convert.converted', {
+        source: 'catalog.xml',
+        target: 'catalog.json',
+        encoding: 'utf-8',
+      }),
+    );
+    await expect(editorContent(received)).toContainText('"Rivers"');
+    expect(new URL(received.url()).hash).toBe('');
+  });
 });
