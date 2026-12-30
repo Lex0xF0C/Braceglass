@@ -527,6 +527,7 @@
   "notice.copied.jsonPath": "JSONPath をコピーしました。",
   "notice.copyFailed": "クリップボードへのコピーに失敗しました。",
   "notice.schemasLoaded": "スキーマ {names} を読み込みました。",
+  "notice.handoff": "別のタブから {name} を受け取りました。",
   "notice.schemaTooLarge": "{name} は {limit} より大きいため読み込みませんでした。",
   "notice.schemaReadFailed": "スキーマファイルを読み込めませんでした。",
   "diagnostic.syntax.empty": "文書が空です。",

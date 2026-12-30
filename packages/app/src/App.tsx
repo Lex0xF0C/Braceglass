@@ -46,6 +46,7 @@ import {
   type SizeTier,
 } from './document';
 import { baseName, downloadBlob, downloadText } from './download';
+import { receiveHandoff } from './handoff';
 import { mountJsonEditor, type JsonEditor } from './editor/jsonEditor';
 import type { Translate } from './i18nContext';
 import { Breadcrumb } from './panels/Breadcrumb';
@@ -225,6 +226,8 @@ export function App({ initialLocale }: AppProps) {
     mapping: 'xpath',
     dropWhitespace: true,
   });
+  const convertSettingsRef = useRef(convertSettings);
+  convertSettingsRef.current = convertSettings;
   const [xmlText, setXmlText] = useState('');
   const [convertStatus, setConvertStatus] = useState<ConvertStatus | null>(null);
   const [project, setProject] = useState<{
@@ -436,6 +439,28 @@ export function App({ initialLocale }: AppProps) {
     const hits = queryOutcome?.ok && doc.tier !== 'huge' ? queryOutcome.hits : [];
     editor.setHighlights(hits.map((hit) => ({ from: hit.keyStart ?? hit.start, to: hit.end })));
   }, [queryOutcome, doc.tier]);
+
+  // Receive a document from a same-origin page that opened Braceglass (docs/handoff.md).
+  useEffect(
+    () =>
+      receiveHandoff((received) => {
+        setNotice({ kind: 'info', key: 'notice.handoff', params: { name: received.name } });
+        if (received.mediaType === 'application/xml') {
+          const settings = { ...convertSettingsRef.current, mapping: received.mapping ?? 'jsonml' };
+          setConvertSettings(settings);
+          setBottomTab('convert');
+          void convertXml(
+            { type: 'text', text: received.text },
+            received.name,
+            `${baseName(received.name, 'converted')}.json`,
+            settings,
+          );
+          return;
+        }
+        void openFile(new File([received.text], received.name, { type: 'application/json' }));
+      }),
+    [],
+  );
 
   // Mount the editor once.
   useEffect(() => {
@@ -983,14 +1008,19 @@ export function App({ initialLocale }: AppProps) {
   }
 
   /** Converts XML to JSON and opens the result as the document. */
-  async function convertXml(input: DocumentInput, source: string, target: string) {
+  async function convertXml(
+    input: DocumentInput,
+    source: string,
+    target: string,
+    settings: ConvertSettings = convertSettingsRef.current,
+  ) {
     setConvertStatus({ kind: 'busy' });
     try {
       const outcome = await client().fromXml({
         input,
-        mapping: convertSettings.mapping,
+        mapping: settings.mapping,
         indent: 2,
-        dropWhitespace: convertSettings.dropWhitespace,
+        dropWhitespace: settings.dropWhitespace,
       });
       if (!outcome.ok) {
         setConvertStatus(describeXmlFailure(outcome));
