@@ -753,7 +753,8 @@ test.describe('Connect (M4)', () => {
     const download = page.waitForEvent('download');
     await panel.getByRole('button', { name: t('en', 'project.export') }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe('Shop data.zip');
+    // WebKit replaces the space in download names.
+    expect(file.suggestedFilename()).toMatch(/^Shop[ _]data\.zip$/);
     const zip = await readFile(await file.path());
 
     page.once('dialog', (dialog) => void dialog.accept());
