@@ -846,3 +846,35 @@ test.describe('Connect (M4)', () => {
     expect(new URL(received.url()).hash).toBe('');
   });
 });
+
+test.describe('About (v1)', () => {
+  for (const locale of ['en', 'ja'] as const) {
+    test(`describes the app in the About box (${locale})`, async ({ page }) => {
+      await openApp(page, locale);
+      await page.getByRole('button', { name: t(locale, 'toolbar.about') }).click();
+      const dialog = page.getByRole('dialog', { name: t(locale, 'about.title') });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(t(locale, 'about.storage'))).toBeVisible();
+      await expect(dialog.getByText(t(locale, 'about.standards'))).toBeVisible();
+      await expect(dialog.getByText(t(locale, 'about.profiles'))).toBeVisible();
+      await expect(
+        dialog.getByText(
+          t(locale, 'about.limits', {
+            full: t(locale, 'size.mb', { value: '8' }),
+            large: t(locale, 'size.mb', { value: '48' }),
+            huge: t(locale, 'size.mb', { value: '128' }),
+          }),
+        ),
+      ).toBeVisible();
+      await expect(dialog.getByRole('link', { name: t(locale, 'about.docs') })).toHaveAttribute(
+        'href',
+        locale === 'ja'
+          ? 'https://github.com/Lex0xF0C/Braceglass/blob/main/README.ja.md'
+          : 'https://github.com/Lex0xF0C/Braceglass#readme',
+      );
+      await expectNoAxeViolations(page);
+      await dialog.getByRole('button', { name: t(locale, 'about.close') }).press('Enter');
+      await expect(dialog).toBeHidden();
+    });
+  }
+});

@@ -78,12 +78,18 @@ Each milestone ends when its completion condition is met; there are no dates.
 - **M1 Open and read (P0):** parsing with offsets, editor, strict checks, tree view, pointer breadcrumb, statistics, size tiers and workers, offline support. Done when processing time and memory are measured on large real data and the tier thresholds are set. Measurements and thresholds: [`docs/performance.md`](./performance.md).
 - **M2 Investigate (P1, first half):** JSONPath, JSON Schema validation, shape summary; compare @cfworker and @hyperjump on the official test suite and record it in an ADR. Done when RFC 9535 compliance-suite and JSON-Schema-Test-Suite results are published.
 - **M3 See and compare (P1, second half):** treemap, structural diff and JSON Patch, table view and CSV, schema reference graph; table alternatives for every chart; E2E and axe in English and Japanese. Done when all P1 features work by keyboard in both languages. The end-to-end tests (`tests/e2e/app.spec.ts`) check every P1 feature by keyboard and in English and Japanese, with axe, in Chromium, Firefox, and WebKit.
-- **v1 release:** confirm the name, finish README (en/ja) and About.
+- **v1 release:** confirm the name, finish README (en/ja) and About. Status (2026-12-30): README (en/ja) has privacy and storage, browsers, and known limits; the About box lists storage, formats, standards, profiles, size limits, and a documentation link; the name searches are recorded under Open items. The version stays 0.1.0 and no release tag is made until the maintainer asks (`AGENTS.md` §12.9).
 - **M4 Connect (P2):** XML ↔ JSON conversion, link from XMLens, CSAF and other profiles, project save and ZIP. Done when only schemas with verified redistribution terms are bundled. Status (2026-12-30): conversion with the XPath Functions 3.1 representation and JsonML (ADR-0008), CSAF / SARIF / CycloneDX / SPDX recognition and summaries, projects in IndexedDB and ZIP, and the same-origin hand-off ([`docs/handoff.md`](./handoff.md)) are done. No schema is bundled; the XMLens side of the hand-off is not built yet.
 
 ## Open items and risks
 
-- **Name:** checked 2026-12-30: a GitHub repository search finds only this repository, and a web search finds no software or product named "Braceglass". The npm registry could not be reached from the development environment, and trademark registers were not searched; both are left to the maintainer before v1.
+- **Name:** checked 2026-12-30. Nothing named "Braceglass" was found; this is a record of searches, not legal clearance.
+  - GitHub repository search: only this repository. Web search: no software or product of that name.
+  - npm: the registry search API returns no package for `braceglass` (total 0), and the package page `registry.npmjs.org/braceglass` does not exist (checked through a web fetch; the registry is not reachable from the development shell).
+  - USPTO Trademark Search, word mark `braceglass`, live and dead: no results. Marks for the word "BRACE" alone exist, some in classes 9 and 42 (software).
+  - WIPO Global Brand Database (90 data sources, EU filings included): no mark containing `braceglass`; a fuzzy search lists only other names (for example FRANCEGLASS, BRAZENGLASS, BRAVECLASS).
+  - J-PlatPat (Japan Patent Office): no mark for `braceglass`; a similar-pronunciation search for ブレースグラス finds no mark containing ブレース.
+  - Not checked: EUIPO and other national registers directly (EU data only through the WIPO database), unregistered use, and other package registries (PyPI and crates.io were not reachable).
 - **Versions and sizes:** npm registry data for the candidate libraries is unverified; measure in the milestone that adds them.
 - **Validator accuracy:** measured in M2 ([`docs/conformance.md`](./conformance.md)); formats without a checker and unknown keywords are named in the UI.
 - **Error locations:** validators return value pointers; map them to editor offsets with a pointer → offset table. Duplicate keys make a pointer ambiguous, so a display rule is needed.
