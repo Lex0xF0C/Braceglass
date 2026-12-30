@@ -7,6 +7,20 @@ This changelog separates **development changelog versions** (`DEV-NNNN`, a monot
 
 (none)
 
+## [DEV-0019] - 2026-12-30
+
+- **Sync:** PR #21
+- **Tool:** Claude Code
+- **Refs:** docs/IMPLEMENTATION_PLAN.md, README.md, README.ja.md, locales/en.json, locales/ja.json
+
+### Changed
+
+- **Plan:** M4 status, the own XML parser and ZIP code in the dependency table, the name check before v1 (GitHub and web searches; npm and trademark registers left to the maintainer), and the terms found for the CSAF and SARIF schemas, which stay unbundled.
+
+### Fixed
+
+- **Project tab:** the list of saved projects no longer writes "1 documents".
+
 ## [DEV-0018] - 2026-12-30
 
 - **Sync:** PR #20

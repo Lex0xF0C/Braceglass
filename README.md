@@ -25,7 +25,7 @@ Open it at <https://lex0xf0c.github.io/Braceglass/>. After the first visit it al
 - **Tidy:** format, minify, and sort keys without changing how numbers and strings are written.
 - **Large files:** up to 8 MB everything is editable; up to 48 MB the editor is read-only; up to 128 MB the tree, problems, and statistics still work. See [`docs/performance.md`](./docs/performance.md).
 
-Further features arrive milestone by milestone; see [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md).
+Plans and the state of each milestone are in [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md).
 
 ## Development
 
